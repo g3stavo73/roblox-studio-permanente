@@ -8,3 +8,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # O Dockerfile fixa Ubuntu 24.04 de proposito: os caminhos do runtime
+      # Vinegar/Wine e as versoes de Mesa foram validados nessa base.
+      - dependency-name: "ubuntu"
+        update-types: ["version-update:semver-major"]
