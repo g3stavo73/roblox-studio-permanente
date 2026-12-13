@@ -1,0 +1,33 @@
+{
+  "schema": "avant.hardware/v1",
+  "pools": [
+    {
+      "id": "cpu-studio",
+      "kind": "cpu",
+      "parent": "cpu-ai",
+      "units": 2,
+      "detail": "Fatia logica de 2 threads do host para o Roblox Studio (Vinegar/Wine). Hardware artificial sobre capacidade medida: nao cria CPU fisica."
+    },
+    {
+      "id": "host-studio-memory",
+      "kind": "host_memory",
+      "parent": "host-ai-memory",
+      "bytes": 2147483648,
+      "detail": "Fatia logica de 2 GiB da RAM real do host para o Studio. Nao cria RAM; limita o consumo ao orcamento declarado."
+    },
+    {
+      "id": "gpu-studio-software",
+      "kind": "accelerator",
+      "source": "simulated",
+      "units": 1,
+      "detail": "GPU de software simulada (Lavapipe/llvmpipe via Vulkan). Explicitamente simulada: nao e GPU fisica nem VRAM."
+    },
+    {
+      "id": "gpu-studio-memory",
+      "kind": "device_memory",
+      "source": "simulated",
+      "bytes": 1073741824,
+      "detail": "1 GiB de memoria de dispositivo simulada para planejamento. A memoria real usada e RAM do host."
+    }
+  ]
+}

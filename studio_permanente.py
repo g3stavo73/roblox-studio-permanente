@@ -33,6 +33,7 @@ para na tela de login e quem loga é o dono da conta, pelo navegador.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import signal
@@ -190,6 +191,29 @@ def launch() -> subprocess.Popen:
                             start_new_session=True)
 
 
+HARDWARE_SPEC = Path(__file__).resolve().parent / "avant" / "studio.hardware.json"
+
+
+def artificial_hardware() -> dict:
+    """Carrega e valida o hardware artificial do projeto (avant.hardware/v1).
+
+    Fatias logicas sobre capacidade medida do host + GPU de software
+    explicitamente simulada. Nao cria CPU, RAM, GPU nem VRAM fisicas:
+    declara o orcamento que o Studio pode consumir, e o supervisor
+    impoe esse orcamento (guarda de RAM, CPUQuota, MemoryMax).
+    """
+    spec = json.loads(HARDWARE_SPEC.read_text())
+    assert spec["schema"] == "avant.hardware/v1", spec.get("schema")
+    pools = {pool["id"]: pool for pool in spec["pools"]}
+    cpu_units = pools["cpu-studio"]["units"]
+    ram_bytes = pools["host-studio-memory"]["bytes"]
+    assert pools["cpu-studio"]["parent"] == "cpu-ai"
+    assert pools["host-studio-memory"]["parent"] == "host-ai-memory"
+    assert pools["gpu-studio-software"]["source"] == "simulated"
+    return {"cpu_units": cpu_units, "ram_gb": max(1, ram_bytes // (1024 ** 3)),
+            "pools": sorted(pools)}
+
+
 def avant_verdict() -> bool | None:
     """Pergunta ao AvanT se cabe uma fatia de 2 núcleos / 2 GB agora.
 
@@ -201,10 +225,12 @@ def avant_verdict() -> bool | None:
     avant = shutil.which("avant") or os.environ.get("AVANT_BIN")
     if not avant:
         return None
-    r = subprocess.run([avant, "plan", "--cpu-cores", "2", "--ram-gb", "2"],
+    hw = artificial_hardware()
+    r = subprocess.run([avant, "plan", "--cpu-cores", str(hw["cpu_units"]),
+                        "--ram-gb", str(hw["ram_gb"])],
                        capture_output=True, text=True)
     if r.returncode == 0:
-        log("AvanT: plano viável (2 núcleos / 2 GB).")
+        log(f"AvanT: hardware artificial viável {hw}.")
         return True
     log("AvanT: plano inviável agora (capacidade real insuficiente); "
         "aguardando para não consumir hardware à toa.")

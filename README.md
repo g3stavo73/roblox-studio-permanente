@@ -65,3 +65,18 @@ quando couber sem apertar o resto:
 
 É o ecossistema Luna se ajudando: AvanT decide *se cabe*, o Studio
 Permanente decide *como abrir e manter aberto*.
+
+### Hardware artificial do projeto
+
+`avant/studio.hardware.json` declara, no contrato `avant.hardware/v1`,
+o hardware artificial do Studio Permanente:
+
+- `cpu-studio`: fatia lógica de 2 threads sobre o pool medido `cpu-ai`
+- `host-studio-memory`: fatia lógica de 2 GiB sobre `host-ai-memory`
+- `gpu-studio-software` + `gpu-studio-memory`: GPU de software
+  **simulada** (Lavapipe), marcada como simulada — não é GPU/VRAM física
+
+O supervisor carrega essa definição, deriva dela o plano pedido ao
+AvanT e impõe o orçamento com guarda de RAM e limites do systemd.
+Hardware artificial aqui é contrato e orçamento sobre capacidade real,
+nunca capacidade inventada.

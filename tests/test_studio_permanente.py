@@ -29,3 +29,10 @@ def test_avant_ausente_nao_bloqueia(monkeypatch=None):
     finally:
         if old:
             os.environ["AVANT_BIN"] = old
+
+
+def test_hardware_artificial_declarado():
+    hw = sp.artificial_hardware()
+    assert hw["cpu_units"] == 2
+    assert hw["ram_gb"] == 2
+    assert "gpu-studio-software" in hw["pools"]
