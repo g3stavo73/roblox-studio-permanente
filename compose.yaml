@@ -1,0 +1,16 @@
+services:
+  studio:
+    build: .
+    image: studio-permanente
+    container_name: studio-permanente
+    restart: unless-stopped
+    # Orcamento do hardware artificial AvanT (avant/studio.hardware.json)
+    mem_limit: 3g
+    cpus: 2.0
+    ports:
+      # SOMENTE localhost: nao exponha esta porta para a rede/internet.
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - studio-home:/home/studio
+volumes:
+  studio-home:

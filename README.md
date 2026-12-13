@@ -82,3 +82,7 @@ Hardware artificial aqui é contrato e orçamento sobre capacidade real,
 nunca capacidade inventada.
 
 Plano de acesso pelo navegador: [docs/acesso-navegador.md](docs/acesso-navegador.md).
+
+## Docker local
+
+Tudo num container, acesso só pela própria máquina: [docs/docker-local.md](docs/docker-local.md).
