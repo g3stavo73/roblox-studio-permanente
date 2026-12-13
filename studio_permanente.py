@@ -190,10 +190,31 @@ def launch() -> subprocess.Popen:
                             start_new_session=True)
 
 
+def avant_verdict() -> bool | None:
+    """Pergunta ao AvanT se cabe uma fatia de 2 núcleos / 2 GB agora.
+
+    O AvanT não cria RAM nem CPU: ele descobre a capacidade real da
+    máquina e diz se o plano é viável (exit 0) ou não (exit 2), para o
+    Studio só consumir hardware quando couber sem apertar o resto.
+    Sem o binário `avant`, retorna None e vale só a guarda de RAM.
+    """
+    avant = shutil.which("avant") or os.environ.get("AVANT_BIN")
+    if not avant:
+        return None
+    r = subprocess.run([avant, "plan", "--cpu-cores", "2", "--ram-gb", "2"],
+                       capture_output=True, text=True)
+    if r.returncode == 0:
+        log("AvanT: plano viável (2 núcleos / 2 GB).")
+        return True
+    log("AvanT: plano inviável agora (capacidade real insuficiente); "
+        "aguardando para não consumir hardware à toa.")
+    return False
+
+
 def wait_for_ram() -> None:
-    while available_kb() < MIN_AVAILABLE_KB:
-        log(f"RAM disponível {available_kb() // 1024} MB < "
-            f"{MIN_AVAILABLE_KB // 1024} MB; aguardando para não causar OOM...")
+    while available_kb() < MIN_AVAILABLE_KB or avant_verdict() is False:
+        log(f"RAM disponível {available_kb() // 1024} MB "
+            f"(mínimo {MIN_AVAILABLE_KB // 1024} MB); aguardando...")
         time.sleep(30)
 
 

@@ -11,6 +11,8 @@ Restart=always
 RestartSec=15
 # O Studio parado usa ~1,6 GB; teto para não derrubar o resto da VM.
 MemoryMax=3G
+CPUQuota=200%
+Nice=10
 
 [Install]
 WantedBy=multi-user.target

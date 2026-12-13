@@ -18,3 +18,14 @@ def test_env_aponta_mesa_do_host():
     env = sp.vinegar_env()
     assert env["VK_ICD_FILENAMES"] == "/usr/share/vulkan/icd.d/lvp_icd.json"
     assert env["DISPLAY"] == ":99"
+
+
+def test_avant_ausente_nao_bloqueia(monkeypatch=None):
+    import os, shutil
+    old = os.environ.pop("AVANT_BIN", None)
+    try:
+        if shutil.which("avant") is None:
+            assert sp.avant_verdict() is None
+    finally:
+        if old:
+            os.environ["AVANT_BIN"] = old

@@ -48,3 +48,20 @@ conta, pelo botão **Login via Browser**.
 - `tests/` — testes da config e das guardas
 
 Feito para o ecossistema Luna. Licença MIT.
+
+## Integração com o AvanT 🧠
+
+O AvanT não cria RAM nem CPU — nenhum software cria. O que ele faz é
+**descobrir a capacidade real da máquina e planejar fatias dela**
+(`avant doctor`, `avant plan`), para o Studio só consumir hardware
+quando couber sem apertar o resto:
+
+- Antes de lançar, o supervisor pergunta ao AvanT se uma fatia de
+  **2 núcleos / 2 GB** é viável agora (`avant plan --cpu-cores 2
+  --ram-gb 2`). Se o AvanT disser inviável, o Studio espera.
+- Sem o binário `avant` instalado, vale só a guarda de RAM local.
+- O serviço systemd limita o consumo: `MemoryMax=3G`, `CPUQuota=200%`
+  e `Nice=10`, para o Studio nunca roubar a máquina dos outros trabalhos.
+
+É o ecossistema Luna se ajudando: AvanT decide *se cabe*, o Studio
+Permanente decide *como abrir e manter aberto*.
