@@ -1,4 +1,4 @@
-"""Testes do servidor de arquivos: HTTP real em porta efemera."""
+"""File server tests: real HTTP on an ephemeral port."""
 
 import http.client
 import json
@@ -6,12 +6,12 @@ import threading
 
 import pytest
 
-import studio_arquivos as sa
+import stulua_files as sa
 
 
 @pytest.fixture
 def server(tmp_path):
-    srv = sa.create_server(tmp_path / "projetos", port=0, max_bytes=64)
+    srv = sa.create_server(tmp_path / "projects", port=0, max_bytes=64)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     yield srv
@@ -35,50 +35,50 @@ def test_healthz(server):
     assert json.loads(body) == {"status": "ok", "files": 0}
 
 
-def test_put_e_get_roundtrip(server, tmp_path):
-    conteudo = b"<roblox>projeto</roblox>"
-    status, body = request(server, "PUT", "/jogo.rbxl", conteudo)
+def test_put_and_get_roundtrip(server, tmp_path):
+    content = b"<roblox>project</roblox>"
+    status, response_body = request(server, "PUT", "/game.rbxl", content)
     assert status == 201
-    assert json.loads(body)["size"] == len(conteudo)
+    assert json.loads(response_body)["size"] == len(content)
 
-    status, body = request(server, "GET", "/jogo.rbxl")
+    status, response_body = request(server, "GET", "/game.rbxl")
     assert status == 200
-    assert body == conteudo
+    assert response_body == content
 
-    status, body = request(server, "GET", "/")
+    status, response_body = request(server, "GET", "/")
     assert status == 200
-    assert b"jogo.rbxl" in body
+    assert b"game.rbxl" in response_body
 
-    status, body = request(server, "GET", "/?json=1")
-    assert json.loads(body)["files"][0]["name"] == "jogo.rbxl"
+    status, response_body = request(server, "GET", "/?json=1")
+    assert json.loads(response_body)["files"][0]["name"] == "game.rbxl"
 
 
-def test_rejeita_extensao_nao_permitida(server):
+def test_rejects_disallowed_extension(server):
     status, _ = request(server, "PUT", "/script.lua", b"x")
     assert status == 400
 
 
 @pytest.mark.parametrize("caminho", ["/..%2fevil.rbxl", "/%2e%2e/evil.rbxl",
                                      "/sub/evil.rbxl", "/a%5cevil.rbxl"])
-def test_rejeita_travessia_de_caminho(server, caminho):
+def test_rejects_path_traversal(server, caminho):
     status, _ = request(server, "PUT", caminho, b"x")
     assert status == 400
 
 
-def test_rejeita_arquivo_grande_demais(server):
-    status, _ = request(server, "PUT", "/grande.rbxl", b"x" * 65)
+def test_rejects_file_too_large(server):
+    status, _ = request(server, "PUT", "/large.rbxl", b"x" * 65)
     assert status == 413
 
 
-def test_rejeita_symlink(server, tmp_path):
-    real = tmp_path / "projetos" / "real.rbxl"
+def test_rejects_symlink(server, tmp_path):
+    real = tmp_path / "projects" / "real.rbxl"
     real.write_bytes(b"real")
-    (tmp_path / "projetos" / "link.rbxl").symlink_to(real)
+    (tmp_path / "projects" / "link.rbxl").symlink_to(real)
     status, _ = request(server, "GET", "/link.rbxl")
     assert status == 400
 
 
-def test_nome_com_porcento_nao_e_decodificado_duas_vezes(server):
+def test_percent_name_is_not_decoded_twice(server):
     status, _ = request(server, "PUT", "/100%2520.rbxl", b"x")
     assert status == 201
     status, body = request(server, "GET", "/?json=1")
@@ -86,57 +86,57 @@ def test_nome_com_porcento_nao_e_decodificado_duas_vezes(server):
     assert "100%20.rbxl" in names
 
 
-def test_rejeita_aspas_e_controle_no_nome(server):
+def test_rejects_quotes_and_control_in_name(server):
     assert request(server, "PUT", "/a%22b.rbxl", b"x")[0] == 400
     assert request(server, "PUT", "/a%0ab.rbxl", b"x")[0] == 400
 
 
-def test_lista_ignora_diretorio_com_extensao(server, tmp_path):
-    (tmp_path / "projetos" / "dir.rbxl").mkdir()
+def test_list_ignores_directory_with_extension(server, tmp_path):
+    (tmp_path / "projects" / "dir.rbxl").mkdir()
     status, body = request(server, "GET", "/?json=1")
     assert status == 200
     assert json.loads(body)["files"] == []
 
 
-def test_head_nao_envia_corpo(server):
-    request(server, "PUT", "/jogo.rbxl", b"abc")
-    status, body = request(server, "HEAD", "/jogo.rbxl")
+def test_head_sends_no_body(server):
+    request(server, "PUT", "/game.rbxl", b"abc")
+    status, body = request(server, "HEAD", "/game.rbxl")
     assert status == 200
     assert body == b""
 
 
 def test_delete(server):
-    request(server, "PUT", "/jogo.rbxl", b"x")
-    status, body = request(server, "DELETE", "/jogo.rbxl")
+    request(server, "PUT", "/game.rbxl", b"x")
+    status, body = request(server, "DELETE", "/game.rbxl")
     assert status == 200
-    assert json.loads(body)["deleted"] == "jogo.rbxl"
-    assert request(server, "GET", "/jogo.rbxl")[0] == 404
+    assert json.loads(body)["deleted"] == "game.rbxl"
+    assert request(server, "GET", "/game.rbxl")[0] == 404
 
 
-def test_metodo_nao_permitido(server):
-    assert request(server, "POST", "/jogo.rbxl", b"x")[0] == 405
+def test_method_not_allowed(server):
+    assert request(server, "POST", "/game.rbxl", b"x")[0] == 405
 
 
-def test_token_obrigatorio_quando_configurado(tmp_path):
-    srv = sa.create_server(tmp_path / "projetos", port=0, token="s3cr3t")
+def test_token_required_when_configured(tmp_path):
+    srv = sa.create_server(tmp_path / "projects", port=0, token="s3cr3t")
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     try:
         assert request(srv, "GET", "/")[0] == 401
         assert request(srv, "GET", "/",
-                       headers={"X-Studio-Token": "s3cr3t"})[0] == 200
+                       headers={"X-Stulua-Token": "s3cr3t"})[0] == 200
     finally:
         srv.shutdown()
         srv.server_close()
 
 
-def test_store_save_exige_content_length(tmp_path):
+def test_store_save_requires_content_length(tmp_path):
     store = sa.Store(tmp_path, max_bytes=10)
     with pytest.raises(ValueError):
         store.save("a.rbxl", object(), -1)
 
 
-def test_escrita_atomica_nao_deixa_partial(server, tmp_path):
-    request(server, "PUT", "/jogo.rbxl", b"abc")
-    restantes = [p.name for p in (tmp_path / "projetos").iterdir()]
-    assert restantes == ["jogo.rbxl"]
+def test_atomic_write_leaves_no_partial(server, tmp_path):
+    request(server, "PUT", "/game.rbxl", b"abc")
+    remaining = [p.name for p in (tmp_path / "projects").iterdir()]
+    assert remaining == ["game.rbxl"]

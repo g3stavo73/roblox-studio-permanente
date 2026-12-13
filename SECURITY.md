@@ -1,53 +1,55 @@
-# Segurança
+# Security
 
-## Versões suportadas
+**English** · [Português](SECURITY.pt.md)
 
-Apenas a `main` recebe correções. Não há releases versionadas deste projeto
-além do histórico do repositório.
+## Supported versions
 
-## Modelo de ameaça
+Only `main` receives fixes. There are no versioned releases of this project
+beyond the repository history.
 
-O ativo principal é a **sessão Roblox logada**. Quem alcança a tela ou o
-servidor de arquivos controla o Studio e os projetos da conta ativa.
+## Threat model
 
-| Ativo | Onde vive | Proteção |
+The main asset is the **logged-in Roblox session**. Whoever reaches the screen
+or the file server controls Studio and the active account's projects.
+
+| Asset | Where it lives | Protection |
 |---|---|---|
-| Senha VNC | `~/.local/share/studio-permanente/vncpass` (0600) | Gerada localmente, nunca no repo |
-| Sessão Roblox | Prefixo Wine do usuário | Login individual pelo navegador |
-| Projetos `.rbxl` | `~/.local/share/studio-permanente/projetos` (0700) | Servidor local, extensões e limite |
-| Token de arquivos | `STUDIO_FILES_TOKEN` (opcional) | Comparação em tempo constante |
+| VNC password | `~/.local/share/stulua/vncpass` (0600) | Generated locally, never in the repo |
+| Roblox session | User's Wine prefix | Individual login through the browser |
+| `.rbxl` projects | `~/.local/share/stulua/projects` (0700) | Local server, extensions and size limit |
+| File token | `STULUA_FILES_TOKEN` (optional) | Constant-time comparison |
 
-## Propriedades garantidas
+## Guaranteed properties
 
-- noVNC (6080), VNC (5999) e arquivos (6200) escutam **somente** em
-  `127.0.0.1`.
-- O servidor de arquivos rejeita caminhos com barra, `..`, symlinks e
-  extensões fora de `.rbxl/.rbxlx/.rbxm/.rbxmx`.
-- Uploads têm limite (`STUDIO_FILES_MAX_BYTES`, padrão 256 MiB), são gravados
-  em arquivo temporário e movidos atomicamente.
-- O container usa `no-new-privileges`, limite de PIDs e teto de memória.
-- O supervisor não aceita senha, token ou login por argumento.
+- noVNC (6080), VNC (5999) and files (6200) listen **only** on `127.0.0.1`.
+- The file server rejects paths with slashes, `..`, symlinks and extensions
+  outside `.rbxl/.rbxlx/.rbxm/.rbxmx`.
+- Uploads have a limit (`STULUA_FILES_MAX_BYTES`, default 256 MiB), are written
+  to a temporary file and moved atomically.
+- The container uses `no-new-privileges`, a PID limit and a memory cap.
+- The supervisor never accepts a password, token or login as an argument.
 
-## Não objetivos
+## Non-goals
 
-- Não há autenticação forte no VNC além da senha; exposição externa exige
-  túnel HTTPS + autenticação na frente (Cloudflare Access ou equivalente).
-- Não há sandbox entre sessões além de HOME/display/portas separados; todas
-  rodam com o mesmo usuário do sistema.
-- Não há assinatura de artefatos nem SBOM.
-- Não há proteção contra alguém com acesso local à máquina: quem é root lê a
-  senha VNC e o prefixo Wine.
+- There is no strong VNC authentication beyond the password; external exposure
+  requires an HTTPS tunnel + authentication in front (Cloudflare Access or
+  equivalent).
+- There is no sandbox between sessions beyond separate HOME/display/ports; all
+  run as the same system user.
+- There is no artifact signing or SBOM.
+- There is no protection against someone with local machine access: root can
+  read the VNC password and the Wine prefix.
 
-## Checklist do operador
+## Operator checklist
 
-1. Nunca publique 6080/5999/6200 em `0.0.0.0`.
-2. Use túnel HTTPS com autenticação antes de qualquer acesso remoto.
-3. Cada pessoa usa a própria conta Roblox e a própria sessão.
-4. Se `STUDIO_FILES_TOKEN` estiver definido, use o header `X-Studio-Token`.
-5. Revise `journalctl -u roblox-studio` e o log local após atualizações.
+1. Never publish 6080/5999/6200 on `0.0.0.0`.
+2. Use an HTTPS tunnel with authentication before any remote access.
+3. Each person uses their own Roblox account and session.
+4. If `STULUA_FILES_TOKEN` is set, use the `X-Stulua-Token` header.
+5. Review `journalctl -u stulua` and the local log after updates.
 
-## Relatar vulnerabilidade
+## Reporting a vulnerability
 
-Abra um **GitHub Security Advisory privado** em
+Open a **private GitHub Security Advisory** at
 <https://github.com/g3stavo73/roblox-studio-permanente/security/advisories/new>.
-Não publique detalhes exploráveis em issue pública antes da correção.
+Do not publish exploitable details in a public issue before the fix.

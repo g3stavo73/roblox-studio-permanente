@@ -1,59 +1,60 @@
-# Contribuindo
+# Contributing
 
-Obrigado por ajudar. Este projeto prioriza **provas reais** e **limites
-honestos** acima de velocidade.
+**English** · [Português](CONTRIBUTING.pt.md)
 
-## Ambiente
+Thanks for helping. This project prioritizes **real proof** and **honest limits**
+over speed.
+
+## Environment
 
 ```bash
 python3 -m pip install pytest ruff shellcheck-py
 make check
 ```
 
-`make check` roda `ruff`, `shellcheck` e `pytest`. Não é preciso Xvfb, Vinegar
-nem Studio para a suíte padrão; ela testa supervisor, sessões, servidor HTTP
-real (em porta efêmera) e sanidade dos arquivos do repositório.
+`make check` runs `ruff`, `shellcheck` and `pytest`. Xvfb, Vinegar and Studio
+are not required for the default suite; it tests the supervisor, settings,
+sessions, a real HTTP server (on an ephemeral port) and repository sanity.
 
-## Estilo
+## Style
 
-- Python 3.11+, biblioteca padrão quando possível, `from __future__ import
+- Python 3.11+, standard library when possible, `from __future__ import
   annotations`.
-- Linhas até 100 colunas (`ruff`).
-- Comentários só para invariantes, decisões não óbvias ou limites — não
-  narre o código.
-- Scripts shell com `set -eu`, `umask 077` quando tocam segredos e `bash -n` +
-  `shellcheck` limpos.
-- Units systemd usam `@USER@`, `@HOME@` e `@PROJECT@`; nunca caminho fixo de
-  máquina.
+- Lines up to 100 columns (`ruff`).
+- Comments only for invariants, non-obvious decisions or limits — do not narrate
+  the code.
+- Shell scripts use `set -eu`, `umask 077` when touching secrets and clean
+  `bash -n` + `shellcheck`.
+- systemd units use `@USER@`, `@HOME@`, `@PROJECT@` and `@PYTHON@`; never a
+  machine-specific path.
 
-## Testes
+## Tests
 
-- Prefira caminhos reais: socket de verdade para o servidor HTTP, subprocesso
-  real (`/bin/true`, `/bin/false`) para o veredito do Avant.
-- Injeção de dependência é aceitável para `flatpak`/`apt` (runner) e para a
-  verificação de update; não use mock para o que dá para exercitar de verdade.
-- Todo comportamento novo precisa de teste ou de uma justificativa clara no PR.
-- Rode `make check` antes de abrir PR.
+- Prefer real paths: a real socket for the HTTP server, a real subprocess
+  (`/bin/true`, `/bin/false`) for the AvanT verdict.
+- Dependency injection is acceptable for `flatpak`/`apt` (runner) and for update
+  verification; do not mock what can be exercised for real.
+- Every new behavior needs a test or a clear justification in the PR.
+- Run `make check` before opening a PR.
 
-## Documentação e status
+## Documentation and status
 
-- Mudou o estado de um item? Atualize `docs/o-que-falta.md` com `[x]`, prova e
-  data.
-- Não declare "provado" o que não foi executado. "Código pronto, runtime
-  pendente" é uma frase válida; "funciona" sem prova não é.
-- Mudou uma decisão da seção 8? Abra um ADR em `docs/adr/`.
+- Did an item change state? Update `docs/whats-missing.md` with `[x]`, proof and
+  date.
+- Do not claim "proven" for something that was not executed. "Code ready,
+  runtime pending" is valid; "it works" without proof is not.
+- Changed a decision in section 6? Open an ADR in `docs/adr/`.
 
-## Segurança
+## Security
 
-- Nunca comite senha, token, `vncpass`, prefixo Wine ou projeto de usuário.
-- Não publique portas fora de `127.0.0.1`.
-- O servidor de arquivos não pode ganhar caminho com barra, symlink ou
-  extensão arbitrária.
-- Relatos sensíveis: ver [SECURITY.md](SECURITY.md).
+- Never commit passwords, tokens, `vncpass`, Wine prefixes or user projects.
+- Do not publish ports outside `127.0.0.1`.
+- The file server must not gain slash paths, symlinks or arbitrary extensions.
+- Sensitive reports: see [SECURITY.md](SECURITY.md).
 
-## Commits e PRs
+## Commits and PRs
 
-- Mensagens curtas no imperativo, com escopo quando útil
-  (`sessoes: recusa sessao sem RAM`).
-- Um PR por assunto; descreva o que foi executado e o que ficou pendente.
-- Se o PR alterar comportamento visível, atualize README e docs no mesmo PR.
+- Short imperative messages, with a scope when useful
+  (`sessions: refuse a session without RAM`).
+- One PR per subject; describe what was executed and what remains pending.
+- If the PR changes visible behavior, update README and docs in the same PR.

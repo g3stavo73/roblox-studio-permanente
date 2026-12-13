@@ -1,109 +1,154 @@
-# Solução de problemas
+# Troubleshooting
 
-## O Studio não abre e o log mostra RAM insuficiente
+**English** · [Português](troubleshooting.pt.md)
+
+## Studio does not open and the log shows insufficient RAM
 
 ```
-RAM disponivel 180 MB (minimo 1200 MB); aguardando...
+Available RAM 180 MB (minimum 1200 MB); waiting...
 ```
 
-O supervisor está correto: o Studio usa ~1,6 GB parado e já morreu por OOM.
-Libere RAM ou espere outros trabalhos terminarem. Para ajustar o mínimo:
+The supervisor is correct: Studio uses ~1.6 GB idle and has been OOM-killed
+before. Free RAM or wait for other jobs. To adjust the minimum:
 
 ```bash
-STUDIO_MIN_AVAILABLE_MB=1500 python3 studio_permanente.py status
+STULUA_MIN_AVAILABLE_MB=1500 python3 stulua.py status
 ```
 
-Não baixe o mínimo para "forçar" sem saber a causa: o kernel pode matar o
-Studio no meio da edição.
+Do not lower the minimum to "force" it without knowing the cause: the kernel can
+kill Studio in the middle of an edit.
 
-## `flatpak run` quebra com `bwrap: loopback`
+## Wrong time or language in Studio
 
-O container bloqueia o loopback do bubblewrap. O projeto não usa
-`flatpak run`: ele executa o binário do Vinegar direto com o loader do runtime.
-Se você trocou o comando, volte ao `launch()` do supervisor.
+Check the effective settings:
 
-## Studio crasha com DXVK
+```bash
+python3 stulua.py config
+python3 stulua.py status
+```
 
-DXVK não funciona sobre Lavapipe nesta VM. A config precisa manter:
+Change them with:
+
+```bash
+python3 stulua.py config --timezone America/Sao_Paulo --language pt-BR
+```
+
+Stulua exports `TZ`, `LANG`, `LC_ALL` and `LANGUAGE` to Wine/Studio. If the
+Roblox UI still uses another language, the account language may be overriding
+the process locale; change it in the Roblox account settings. For sessions, use
+`stulua_sessions.py create <name> --timezone ... --language ...` or update the
+global settings before starting.
+
+## `flatpak run` breaks with `bwrap: loopback`
+
+The container blocks bubblewrap loopback. Stulua does not use `flatpak run`: it
+executes the Vinegar binary directly with the runtime loader. If you changed the
+command, return to `launch()` in the supervisor.
+
+## Studio crashes with DXVK
+
+DXVK does not work over Lavapipe on this VM. Keep:
 
 ```toml
 renderer = "Vulkan"
 ```
 
-Não reative DXVK.
+Do not re-enable DXVK.
 
-## Toolbox ou páginas internas não carregam
+## Toolbox or internal pages do not load
 
-O WebView está desligado (`webview = ""`) porque o download do WebView2 falha.
-O login funciona pelo navegador; páginas internas que dependem de WebView podem
-não abrir. É um limite conhecido, não um bug do supervisor.
+WebView is disabled (`webview = ""`) because the WebView2 download fails. Login
+works through the browser; internal pages that depend on WebView may not open.
+This is a known limit, not a supervisor bug.
 
-## Xvfb não sobe / socket antigo
+## Xvfb does not start / stale socket
 
-Verifique:
+The supervisor now removes `/tmp/.X99-lock` and the socket when no Xvfb is
+alive, and creates `/tmp/.X11-unix` with mode 1777 if missing. If it still fails:
 
 ```bash
 ls -l /tmp/.X11-unix/
-tail -50 ~/.local/share/studio-permanente/xvfb99.log
-```
-
-Se o socket existir mas o processo tiver morrido, remova o socket apenas com
-certeza de que não há Xvfb vivo:
-
-```bash
+tail -50 ~/.local/share/stulua/xvfb99.log
 pgrep -a Xvfb
 ```
 
-## Porta ocupada
+Do not remove the socket by hand if `pgrep -a Xvfb` shows a live server.
+
+## Flatpak: `Could not connect: No such file or directory`
+
+Flatpak looks for parental controls on the system D-Bus. On hosts/containers
+without `/run/dbus/system_bus_socket`, `install` and `update` start a private bus
+at `~/.local/share/stulua/dbus/` automatically. If the message persists, install
+the `dbus` package:
+
+```bash
+sudo python3 stulua.py deps
+```
+
+## Docker: Xvfb with `_XSERVTransmkdir` or `server already running`
+
+- `_XSERVTransmkdir: euid != 0`: create `/tmp/.X11-unix` with mode 1777 (the
+  image does this; the supervisor also tries).
+- `server already running` with `--network=host`: the host Xvfb on the same
+  display uses the same abstract socket. Stop the host Xvfb or run the container
+  with `-e STULUA_DISPLAY=:101`. With published ports on a bridge network this
+  does not happen.
+
+## Docker: port 6080 or 6200 is busy
+
+With `--network=host`, the container competes for host ports. Stop the local
+process or use compose with published ports on a bridge network.
+
+## Port already in use
 
 ```
-erro: porta 6000 ocupada; pare o processo que a usa
+error: port 6000 is busy; stop the process using it
 ```
 
-Descubra o dono:
+Find the owner:
 
 ```bash
 ss -ltnp | grep -E ':(5999|6080|6200|6000|6100)'
 ```
 
-Pare a sessão correspondente ou reinicie o serviço.
+Stop the matching session or restart the service.
 
-## Esqueci a senha do noVNC
+## I forgot the noVNC password
 
 ```bash
-cat ~/.local/share/studio-permanente/web-password.txt
-# ou, no Docker:
-docker compose exec studio cat /home/studio/.local/share/studio-permanente/web-password.txt
+cat ~/.local/share/stulua/web-password.txt
+# or, in Docker:
+docker compose exec stulua cat /home/stulua/.local/share/stulua/web-password.txt
 ```
 
-Para gerar outra, pare o `studio-web`, apague `vncpass` e
-`web-password.txt`, e suba de novo.
+To generate a new one, stop `stulua-web`, delete `vncpass` and
+`web-password.txt`, then start it again.
 
-## Upload recusado
+## Upload rejected
 
-| Resposta | Causa |
+| Response | Cause |
 |---|---|
-| `400` | Extensão fora de `.rbxl/.rbxlx/.rbxm/.rbxmx`, caminho com barra ou symlink |
-| `411` | `Content-Length` ausente |
-| `413` | Arquivo maior que o limite (`STUDIO_FILES_MAX_BYTES`, padrão 256 MiB) |
-| `401` | `STUDIO_FILES_TOKEN` configurado e header `X-Studio-Token` ausente/errado |
+| `400` | Extension outside `.rbxl/.rbxlx/.rbxm/.rbxmx`, path with a slash or symlink |
+| `411` | Missing `Content-Length` |
+| `413` | File larger than the limit (`STULUA_FILES_MAX_BYTES`, default 256 MiB) |
+| `401` | `STULUA_FILES_TOKEN` configured and `X-Stulua-Token` missing/wrong |
 
-## Serviço não sobe depois de trocar de VM
+## Service does not start after a VM replacement
 
-Pacotes apt somem quando a VM é substituída. Rode:
+apt packages disappear when the VM is replaced. Run:
 
 ```bash
-sudo python3 studio_permanente.py deps
-sudo systemctl restart roblox-studio studio-web studio-arquivos
+sudo python3 stulua.py deps
+sudo systemctl restart stulua stulua-web stulua-files
 ```
 
-A unit `roblox-studio` também executa `deps` como root antes de iniciar.
+The `stulua` unit also runs `deps` as root before starting.
 
 ## Logs
 
 ```bash
-journalctl -u roblox-studio -f
-journalctl -u studio-web -f
-journalctl -u studio-arquivos -f
-tail -f ~/.local/share/studio-permanente/studio.log
+journalctl -u stulua -f
+journalctl -u stulua-web -f
+journalctl -u stulua-files -f
+tail -f ~/.local/share/stulua/stulua.log
 ```

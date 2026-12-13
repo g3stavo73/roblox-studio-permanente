@@ -21,15 +21,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Instalar ferramentas
+      - name: Install tools
         run: python -m pip install --upgrade pip pytest ruff
       - name: Lint (ruff)
         run: ruff check .
-      - name: Compilar modulos
+      - name: Compile modules
         run: >-
-          python -m compileall -q studio_permanente.py studio_sessoes.py
-          studio_arquivos.py tests
-      - name: Testes
+          python -m compileall -q stulua.py stulua_sessions.py
+          stulua_files.py stulua_settings.py tests
+      - name: Tests
         run: python -m pytest
 
   shell:
@@ -40,13 +40,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck install.sh studio_web.sh docker-entrypoint.sh
+          shellcheck install.sh stulua_web.sh docker-entrypoint.sh
 
   systemd:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Renderizar units e validar
+      - name: Render units and validate
         run: |
           mkdir -p /tmp/units
           for unit in systemd/*.service; do

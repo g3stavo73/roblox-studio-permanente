@@ -1,46 +1,48 @@
-# ADR 0001 — Sem áudio no MVP
+# ADR 0001 — No audio in the MVP
 
-- **Status:** aceito
-- **Data:** 2026-12-13
-- **Contexto:** [o-que-falta.md](../o-que-falta.md), item 6.3
+**English** · [Português](0001-audio.pt.md)
 
-## Contexto
+- **Status:** accepted
+- **Date:** 2026-12-13
+- **Context:** [whats-missing.md](../whats-missing.md), item 4.7
 
-A VM de referência não tem saída de áudio e o caminho de tela usa noVNC
-(websockify + x11vnc). O protocolo RFB do VNC não transporta áudio; o noVNC
-também não expõe canal de áudio. Fazer o Studio tocar som exigiria uma segunda
-pilha (PulseAudio no guest + captura + transporte WebRTC/HTTP separado) e um
-cliente que sincronize áudio com o vídeo.
+## Context
 
-O uso principal é editar scripts e montar cenas leves. O áudio não bloqueia
-login, edição, salvamento ou build.
+The reference VM has no audio output and the screen path uses noVNC
+(websockify + x11vnc). The VNC RFB protocol does not carry audio; noVNC does
+not expose an audio channel either. Making Studio play sound would require a
+second stack (PulseAudio in the guest + capture + a separate WebRTC/HTTP
+transport) and a client that synchronizes audio with video.
 
-## Decisão
+The main use is editing scripts and building light scenes. Audio does not block
+login, editing, saving or building.
 
-O MVP não suporta áudio. O Studio fica mudo, e isso é registrado como limite
-conhecido em vez de promessa pendente.
+## Decision
 
-## Consequências
+The MVP does not support audio. Studio stays muted, and this is recorded as a
+known limit instead of a pending promise.
 
-- Menos um processo, uma porta e uma superfície de ataque.
-- Nenhum código de áudio para manter ou testar nesta VM.
-- Quem precisar de áudio usa a máquina local com saída de som, ou espera uma
-  solução WebRTC.
+## Consequences
 
-## Alternativas consideradas
+- One fewer process, port and attack surface.
+- No audio code to maintain or test on this VM.
+- Anyone who needs audio uses a local machine with sound output, or waits for a
+  WebRTC solution.
 
-| Alternativa | Por que não agora |
+## Alternatives considered
+
+| Alternative | Why not now |
 |---|---|
-| PulseAudio + módulo VNC | RFB não leva áudio; precisaria de transporte separado |
-| Sunshine/Moonlight (WebRTC) | Troca noVNC por streaming com GPU/encoder; a VM não tem GPU |
-| Áudio via servidor HTTP separado | Sincronização com vídeo e autenticação viram outro projeto |
-| Desligar áudio no Wine | Não resolve nada; o Studio continua mudo |
+| PulseAudio + VNC module | RFB does not carry audio; it would need a separate transport |
+| Sunshine/Moonlight (WebRTC) | Replaces noVNC with GPU/encoder streaming; the VM has no GPU |
+| Audio through a separate HTTP server | Video sync and authentication become another project |
+| Disable audio in Wine | Solves nothing; Studio stays muted |
 
-## Critério para revisitar
+## Revisit criteria
 
-Reabrir esta decisão se:
+Reopen this decision if:
 
-1. houver host com GPU e um caminho WebRTC (Sunshine/Moonlight) validado; ou
-2. o noVNC passar a suportar áudio de forma estável; ou
-3. alguém precisar de áudio para um caso de uso concreto e aceitar o custo de
-   manter a segunda pilha.
+1. there is a GPU host and a validated WebRTC path (Sunshine/Moonlight); or
+2. noVNC starts supporting audio reliably; or
+3. someone needs audio for a concrete use case and accepts the cost of
+   maintaining the second stack.

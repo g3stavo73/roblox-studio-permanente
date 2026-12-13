@@ -9,6 +9,6 @@ updates:
     schedule:
       interval: "weekly"
     ignore:
-      # O Dockerfile fixa Ubuntu 24.04 de proposito: os caminhos do runtime
-      # Vinegar/Wine e as versoes de Mesa foram validados nessa base.
+      # The Dockerfile pins Ubuntu 24.04 on purpose: Vinegar/Wine runtime
+      # paths and Mesa versions were validated on that base.
       - dependency-name: "ubuntu"

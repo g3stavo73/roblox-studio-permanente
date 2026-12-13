@@ -6,28 +6,28 @@
       "kind": "cpu",
       "parent": "cpu-ai",
       "units": 2,
-      "detail": "Fatia logica de 2 threads do host para o Roblox Studio (Vinegar/Wine). Hardware artificial sobre capacidade medida: nao cria CPU fisica."
+      "detail": "Logical slice of 2 host threads for Roblox Studio (Vinegar/Wine). Artificial hardware over measured capacity: it does not create physical CPU."
     },
     {
       "id": "host-studio-memory",
       "kind": "host_memory",
       "parent": "host-ai-memory",
       "bytes": 2147483648,
-      "detail": "Fatia logica de 2 GiB da RAM real do host para o Studio. Nao cria RAM; limita o consumo ao orcamento declarado."
+      "detail": "Logical slice of 2 GiB of real host RAM for Studio. It does not create RAM; it limits consumption to the declared budget."
     },
     {
       "id": "gpu-studio-software",
       "kind": "accelerator",
       "source": "simulated",
       "units": 1,
-      "detail": "GPU de software simulada (Lavapipe/llvmpipe via Vulkan). Explicitamente simulada: nao e GPU fisica nem VRAM."
+      "detail": "Simulated software GPU (Lavapipe/llvmpipe via Vulkan). Explicitly simulated: it is not a physical GPU or VRAM."
     },
     {
       "id": "gpu-studio-memory",
       "kind": "device_memory",
       "source": "simulated",
       "bytes": 1073741824,
-      "detail": "1 GiB de memoria de dispositivo simulada para planejamento. A memoria real usada e RAM do host."
+      "detail": "1 GiB of simulated device memory for planning. The real memory used is host RAM."
     }
   ]
 }

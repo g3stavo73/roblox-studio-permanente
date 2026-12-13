@@ -5,9 +5,9 @@ test:
 
 lint:
 	ruff check .
-	shellcheck install.sh studio_web.sh docker-entrypoint.sh
+	shellcheck install.sh stulua_web.sh docker-entrypoint.sh
 
 check: lint test
 
 docker:
-	docker build -t studio-permanente .
+	docker build -t stulua .

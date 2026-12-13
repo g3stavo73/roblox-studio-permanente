@@ -1,14 +1,14 @@
 [Unit]
-Description=Roblox Studio no navegador (noVNC, somente localhost)
-After=roblox-studio.service
-Wants=roblox-studio.service
+Description=Stulua browser screen (noVNC, localhost only)
+After=stulua.service
+Wants=stulua.service
 
 [Service]
 Type=simple
 User=@USER@
 Environment=HOME=@HOME@
 WorkingDirectory=@PROJECT@
-ExecStart=/bin/bash @PROJECT@/studio_web.sh
+ExecStart=/bin/bash @PROJECT@/stulua_web.sh
 Restart=always
 RestartSec=10
 MemoryMax=512M

@@ -1,51 +1,64 @@
 # Changelog
 
-Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
-e versionamento semântico.
+**English** · [Português](CHANGELOG.pt.md)
 
-## [Não lançado] — 2026-12-13
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+semantic versioning.
 
-### Adicionado
+## [2.0.0] — 2026-12-13
 
-- Ciclo de vida completo de sessões por pessoa: `iniciar`, `parar`,
-  `remover`, `status` e `capacidade`, com display, portas, HOME/prefixo Wine e
-  senha VNC próprios.
-- `studio_permanente.py update [--verify-seconds N]` com rollback para o commit
-  anterior do Vinegar e códigos de saída documentados.
-- `studio_permanente.py deps` (dependências do host como root) e
-  `status --json`.
-- Servidor de arquivos: download (`GET /<arquivo>`), `DELETE`, listagem JSON
-  (`/?json=1`), `healthz`, limite de tamanho, escrita atômica, token opcional e
-  recusa de symlink/caminho com barra.
-- `systemd/studio-arquivos.service`.
-- 64 testes de `pytest` (supervisor, sessões, servidor HTTP real e sanidade do
-  repositório).
-- `pyproject.toml` (pytest + ruff), `Makefile` e CI de Python/shell.
-- README em inglês, `docs/arquitetura.md`, `docs/sessoes.md`,
-  `docs/atualizacoes.md`, `docs/troubleshooting.md`, ADR de áudio,
-  `SECURITY.md`, `CONTRIBUTING.md`, `AGENTS.md` e este changelog.
+### Added
 
-### Alterado
+- Project renamed to **Stulua**; scripts, systemd units, Docker image/volume,
+  state directories, environment variables and documentation use the new name.
+- `stulua_settings.py`: validated timezone and language settings in
+  `~/.config/stulua/settings.json`.
+- `stulua.py config` to show or change settings, with `--list-languages` and
+  `--list-timezones`.
+- `status` and `status --json` now report the effective Studio time, timezone,
+  locale and language.
+- Timezone/language applied to Wine/Studio through `TZ`, `LANG`, `LC_ALL` and
+  `LANGUAGE`.
+- Per-session timezone/language overrides in `stulua_sessions.py create`.
+- Docker `STULUA_TIMEZONE` and `STULUA_LANGUAGE` support in the entrypoint.
+- 81 tests, including settings, real HTTP server, sessions and repository
+  sanity.
+- English README as the default, with Portuguese `README.pt.md`.
+- English documentation for installation, files, sessions, updates, browser
+  access, Docker, architecture, troubleshooting and status.
 
-- Units systemd agora são templates (`@USER@`, `@HOME@`, `@PROJECT@`, `@PYTHON@`) e
-  `install.sh` renderiza com o usuário real.
-- Supervisor encerra Xvfb/Studio em SIGTERM/SIGINT, rotaciona o log em 5 MiB e
-  valida o contrato de hardware com erros explícitos.
-- `vinegar_env`, `launch`, `ensure_display` e `ensure_config` aceitam HOME e
-  display, permitindo sessões isoladas.
-- Dockerfile: novos módulos, `procps`, healthcheck, labels OCI.
-- Compose: `init`, `no-new-privileges`, `pids_limit`, `shm_size`,
-  `memswap_limit` e `stop_grace_period`.
-- `studio_web.sh` valida binários, espera o socket com timeout e limpa os
-  processos ao sair.
-- Documentação de estado (`docs/o-que-falta.md`) reescrita com prova e
-  pendências reais.
+### Changed
 
-### Corrigido
+- Supervisor, sessions, file server and shell scripts rewritten in English.
+- `studio_*` modules renamed to `stulua.py`, `stulua_sessions.py`,
+  `stulua_files.py` and `stulua_web.sh`.
+- systemd services renamed to `stulua`, `stulua-web` and `stulua-files`.
+- State moved to `~/.local/share/stulua/`; projects to
+  `~/.local/share/stulua/projects/`; sessions to
+  `~/.local/share/stulua/sessions/`.
+- Environment variables use the `STULUA_*` prefix.
+- Docker image, container and volume use the Stulua name; container user/home
+  changed to `stulua` / `/home/stulua`.
+- File server token header is now `X-Stulua-Token`; `X-Studio-Token` remains
+  accepted for older clients.
+- Session state schema is `stulua.sessions/v1`; old Portuguese keys are read
+  and converted.
+- Hardware contract path is `avant/stulua.hardware.json` (schema unchanged).
 
-- Caminho `/home/hatch` fixo nas units, que quebrava a instalação em qualquer
-  outra máquina/usuário.
-- Processos Xvfb/Studio órfãos quando o serviço recebia SIGTERM.
-- Servidor de arquivos sem limite de tamanho, sem escrita atômica e sem defesa
-  contra symlink.
-- Servidor de arquivos existia mas nenhum serviço o iniciava.
+### Fixed
+
+- Flatpak in a host/container without a system D-Bus failed with `Could not
+  connect`; it now uses a private bus at `~/.local/share/stulua/dbus/`.
+- Xvfb did not start in a container without `/tmp/.X11-unix` and failed after
+  restart with an orphan socket/lock; the directory is created with mode 1777
+  and leftovers are removed when no Xvfb is alive.
+- `docker restart` could die because `stulua_web.sh` accepted a dead X socket;
+  it now tests a real connection before starting x11vnc.
+- `install.sh` now enables the renamed `stulua` services and reports the new
+  password path.
+
+## [1.0.0] — 2026-12-13
+
+Initial public state before the Stulua rename: Roblox Studio supervisor,
+per-user sessions, local file server, Docker packaging, update with rollback,
+Portuguese/English README and systemd units.

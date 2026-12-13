@@ -1,12 +1,14 @@
-# Decisões de arquitetura (ADRs)
+# Architecture decision records (ADRs)
 
-Registro curto das decisões que não devem ser reabertas sem motivo novo.
+**English** · [Português](README.pt.md)
 
-| ADR | Título | Status |
+Short record of decisions that should not be reopened without a new reason.
+
+| ADR | Title | Status |
 |---|---|---|
-| [0001](0001-audio.md) | Sem áudio no MVP | aceito |
+| [0001](0001-audio.md) | No audio in the MVP | accepted |
 
-Decisões operacionais que ainda não viraram ADR estão na seção 8 de
-[o-que-falta.md](../o-que-falta.md): Vulkan em vez de DXVK, WebView desligado,
-Vinegar direto sem sandbox, guarda de RAM, acesso somente local, hardware
-artificial como orçamento e o futuro com Angius em host com KVM.
+Operational decisions that are not ADRs yet live in section 6 of
+[whats-missing.md](../whats-missing.md): Vulkan instead of DXVK, WebView
+disabled, direct Vinegar without sandbox, RAM guard, local-only access,
+artificial hardware as a budget and the future Angius path on a KVM host.

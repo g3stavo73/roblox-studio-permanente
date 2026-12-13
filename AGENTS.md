@@ -1,55 +1,61 @@
 # AGENTS.md
 
-Instruções para agentes (humanos ou IA) que trabalham neste repositório.
+**English** · [Português](AGENTS.pt.md)
 
-## Comandos
+Instructions for agents (human or AI) working in this repository.
+
+## Commands
 
 ```bash
 python3 -m pip install pytest ruff shellcheck-py
 make check                     # ruff + shellcheck + pytest
-python3 -m pytest -q           # suíte rápida
-python3 -m compileall -q studio_permanente.py studio_sessoes.py studio_arquivos.py
-bash -n install.sh studio_web.sh docker-entrypoint.sh
+python3 -m pytest -q           # quick suite
+python3 -m compileall -q stulua.py stulua_sessions.py stulua_files.py stulua_settings.py
+bash -n install.sh stulua_web.sh docker-entrypoint.sh
 ```
 
-Não há dependências Python externas em tempo de execução.
+There are no external Python runtime dependencies.
 
-## Invariantes
+## Invariants
 
-1. **Localhost apenas.** noVNC 6080, VNC 5999 e arquivos 6200 escutam em
-   `127.0.0.1`. Nunca publique em `0.0.0.0`.
-2. **Nada de capacidade inventada.** `avant/studio.hardware.json` é orçamento
-   sobre capacidade medida; não crie CPU/RAM/GPU/VRAM fictícias.
-3. **Sem segredos no repositório.** Senha VNC é gerada em runtime com modo
-   0600; login Roblox é do dono da conta.
-4. **Vulkan, não DXVK.** DXVK crasha sobre Lavapipe.
-5. **WebView desligado.** O login cai para "Login via Browser".
-6. **Vinegar direto, sem sandbox.** O container bloqueia bubblewrap.
-7. **Guarda de RAM.** Não lance o Studio sem `MemAvailable` suficiente.
+1. **Localhost only.** noVNC 6080, VNC 5999 and files 6200 listen on
+   `127.0.0.1`. Never publish on `0.0.0.0`.
+2. **No invented capacity.** `avant/stulua.hardware.json` is a budget over
+   measured capacity; do not create fictional CPU/RAM/GPU/VRAM.
+3. **No secrets in the repository.** The VNC password is generated at runtime
+   with mode 0600; the Roblox login belongs to the account owner.
+4. **Vulkan, not DXVK.** DXVK crashes over Lavapipe.
+5. **WebView disabled.** Login falls back to "Login via Browser".
+6. **Direct Vinegar, no sandbox.** The container blocks bubblewrap.
+7. **RAM guard.** Do not launch Studio without enough `MemAvailable`.
+8. **Personalization is validated.** Timezones must be IANA or `system`;
+   languages must be in the supported list.
 
-## Honestidade de estado
+## State honesty
 
-- `docs/o-que-falta.md` é a fonte da verdade. Item sem prova fica pendente.
-- Não afirme que Docker, login, edição, sessões ou update foram validados sem
-  executar e registrar a prova.
-- Ao fechar um item, marque `[x]` e anote comando/run/data.
+- `docs/whats-missing.md` is the source of truth. An item without proof stays
+  pending.
+- Do not claim Docker, login, editing, sessions, update or personalization were
+  validated without executing and recording the proof.
+- When closing an item, mark `[x]` and note command/run/date.
 
-## Onde mexer
+## Where to change
 
-| Mudança | Arquivo |
+| Change | File |
 |---|---|
-| Lançamento, guarda de RAM, update | `studio_permanente.py` |
-| Sessões por pessoa | `studio_sessoes.py` |
-| Upload/download local | `studio_arquivos.py` |
-| Tela no navegador | `studio_web.sh` |
-| Instalação e units | `install.sh`, `systemd/*.service` |
+| Launch, RAM guard, update, settings CLI | `stulua.py` |
+| Timezone/language | `stulua_settings.py` |
+| Per-user sessions | `stulua_sessions.py` |
+| Local upload/download | `stulua_files.py` |
+| Browser screen | `stulua_web.sh` |
+| Installation and units | `install.sh`, `systemd/*.service` |
 | Container | `Dockerfile`, `compose.yaml`, `docker-entrypoint.sh` |
-| Testes | `tests/` |
-| Estado e decisões | `docs/o-que-falta.md`, `docs/adr/` |
+| Tests | `tests/` |
+| State and decisions | `docs/whats-missing.md`, `docs/adr/` |
 
-## Antes de concluir
+## Before finishing
 
-- `make check` limpo.
-- `docs/o-que-falta.md` atualizado se o estado mudou.
-- Nenhuma porta nova fora de loopback.
-- Nenhum arquivo de estado, log, senha ou prefixo Wine adicionado ao git.
+- `make check` clean.
+- `docs/whats-missing.md` updated if the state changed.
+- No new port outside loopback.
+- No state, log, password or Wine prefix added to git.

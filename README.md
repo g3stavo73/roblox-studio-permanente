@@ -1,48 +1,48 @@
-# Roblox Studio Permanente 🍇
+# Stulua 🍇
 
 [![CI](https://github.com/g3stavo73/roblox-studio-permanente/actions/workflows/ci.yml/badge.svg)](https://github.com/g3stavo73/roblox-studio-permanente/actions/workflows/ci.yml)
 [![Docker build](https://github.com/g3stavo73/roblox-studio-permanente/actions/workflows/docker.yml/badge.svg)](https://github.com/g3stavo73/roblox-studio-permanente/actions/workflows/docker.yml)
-[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Português** · [English](README.en.md)
+**English** · [Português](README.pt.md)
 
-Mantém o **Roblox Studio** (Windows) rodando de forma permanente numa VM Linux
-sem GPU, via [Vinegar](https://vinegarhq.org/) (Wine) com Vulkan por software
-(Lavapipe). A tela fica disponível no navegador **somente em localhost**. Se o
-Studio cair, o supervisor relança com backoff; se a VM reiniciar, o systemd
-sobe tudo de novo.
+Stulua keeps **Roblox Studio** (Windows) running permanently on a headless
+Linux VM without a GPU, using [Vinegar](https://vinegarhq.org/) (Wine) with
+software Vulkan (Lavapipe). The screen is served to a browser on **localhost
+only**. If Studio crashes, the supervisor relaunches it with backoff; if the VM
+reboots, systemd starts everything again.
 
-> **Estado honesto:** o Studio abre e fica estável na tela de login
-> (0.750.0.7502041). Login real, edição de projeto e build ainda **não** foram
-> validados; o bloqueio atual é a RAM da VM. A lista completa, com critério de
-> pronto e prova de cada item, está em
-> [docs/o-que-falta.md](docs/o-que-falta.md).
+> **Honest status:** Studio opens and stays stable on the login screen
+> (0.750.0.7502041). Real login, project editing and building are **not** yet
+> validated; the current blocker is VM RAM. The full list, with acceptance
+> criteria and proof for each item, is in
+> [docs/whats-missing.md](docs/whats-missing.md).
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart LR
-  B[Navegador local] -->|HTTP 127.0.0.1:6080| N[noVNC / websockify]
+  B[Local browser] -->|HTTP 127.0.0.1:6080| N[noVNC / websockify]
   N -->|RFB 127.0.0.1:5999| V[x11vnc]
   V --> X[Xvfb :99]
   X --> S[Roblox Studio]
   S --> W[Vinegar / Wine]
   W --> L[Lavapipe / Vulkan]
-  P[Supervisor] -->|sobe e monitora| X
-  P -->|guarda de RAM + avant plan| S
+  P[Supervisor] -->|starts and watches| X
+  P -->|RAM guard + avant plan| S
   D[systemd] -->|Restart=always| P
-  F[studio_arquivos.py :6200] -->|.rbxl / .rbxlx| U[Pasta de projetos]
-  A[avant/studio.hardware.json] --> P
+  F[stulua_files.py :6200] -->|.rbxl / .rbxlx| U[Project folder]
+  A[avant/stulua.hardware.json] --> P
 ```
 
-O supervisor é Python 3, só biblioteca padrão. Ele verifica dependências,
-escreve a config do Vinegar, sobe a tela virtual, pergunta ao AvanT se a fatia
-de hardware cabe e só então lança o Studio. Os serviços systemd limitam CPU e
-memória para o Studio nunca derrubar o resto da máquina.
+The supervisor is Python 3, standard library only. It checks dependencies,
+writes the Vinegar config, starts the virtual display, asks AvanT whether the
+hardware slice fits, and only then launches Studio. systemd units cap CPU and
+memory so Studio cannot take the rest of the machine down.
 
-## Começo rápido
+## Quick start
 
-### Docker (uso local)
+### Docker (local use)
 
 ```bash
 git clone https://github.com/g3stavo73/roblox-studio-permanente
@@ -50,131 +50,195 @@ cd roblox-studio-permanente
 docker compose up -d --build
 ```
 
-Abra <http://127.0.0.1:6080/vnc.html>. A senha VNC é gerada na primeira subida:
+Open <http://127.0.0.1:6080/vnc.html>. The VNC password is generated on first
+start:
 
 ```bash
-docker compose exec studio cat /home/studio/.local/share/studio-permanente/web-password.txt
+docker compose exec stulua cat /home/stulua/.local/share/stulua/web-password.txt
 ```
 
-A porta é publicada **somente em 127.0.0.1**. Detalhes em
-[docs/docker-local.md](docs/docker-local.md).
+The port is published on **127.0.0.1 only**. See [docs/docker.md](docs/docker.md).
 
-### systemd (VM dedicada)
+### systemd (dedicated VM)
 
 ```bash
 sudo bash install.sh
-python3 studio_permanente.py status
-journalctl -u roblox-studio -f
+python3 stulua.py status
+journalctl -u stulua -f
 ```
 
-O instalador roda os serviços como o usuário que chamou o `sudo`, renderiza as
-units com os caminhos reais e ativa `roblox-studio`, `studio-web` e
-`studio-arquivos`.
+The installer runs the services as the user who called `sudo`, renders the
+units with real paths, and enables `stulua`, `stulua-web` and `stulua-files`.
 
-## O que já está provado ✅
-
-| Item | Prova |
-|---|---|
-| Studio abre no Linux sem GPU | Vinegar 1.9.4, renderer Vulkan sobre Lavapipe, tela de login estável |
-| Permanência | Supervisor + systemd `Restart=always`, backoff, guarda de RAM |
-| Tela no navegador | x11vnc + noVNC em localhost, HTTP 200 e handshake RFB com senha |
-| Arquivos de projeto | Upload/download local de `.rbxl`/`.rbxlx` em 127.0.0.1:6200 |
-| Orçamento de hardware | `avant/studio.hardware.json` validado e imposto por limites do sistema |
-| Base de sessões | Ciclo de vida, fila por RAM e portas isoladas (testes unitários) |
-
-## O que falta 🟠
-
-| Item | Estado |
-|---|---|
-| RAM da VM liberar | Bloqueio imediato: ~140–250 MB livres, mínimo 1,2 GB |
-| Login do dono e edição real | Aguarda RAM; nenhuma senha passa pelo repositório |
-| Sessões completas com Studio real | Código pronto; falta teste de integração na VM |
-| Áudio | Decisão registrada: fora do MVP ([ADR 0001](docs/adr/0001-audio.md)) |
-| Update com rollback | Implementado; falta exercitar contra flatpak real |
-| Binário do AvanT na VM | Instalar release ou compilar quando houver folga de RAM |
-
-A ordem de resolução e o critério de pronto de cada item estão em
-[docs/o-que-falta.md](docs/o-que-falta.md).
-
-## Componentes
-
-| Arquivo | Papel |
-|---|---|
-| `studio_permanente.py` | Supervisor: dependências, config, Xvfb, guarda de RAM, lançamento, backoff, status, screenshot, update/rollback |
-| `studio_sessoes.py` | Sessões por pessoa: display, portas, HOME/prefixo Wine e fatia de hardware próprios |
-| `studio_arquivos.py` | HTTP local para upload/download de projetos, com limite de tamanho e token opcional |
-| `studio_web.sh` | x11vnc + noVNC/websockify, somente localhost |
-| `install.sh` | Dependências, Vinegar e units systemd renderizadas para o usuário real |
-| `systemd/*.service` | Serviços permanentes com teto de memória, CPU e `Nice` |
-| `avant/studio.hardware.json` | Contrato `avant.hardware/v1`: fatias lógicas + GPU de software simulada |
-| `tests/` | 64 testes: supervisor, sessões, servidor de arquivos e sanidade do repo |
-
-## Sessões por pessoa
-
-Cada sessão ganha display (`:100+`), portas VNC/web (`6000+`/`6100+`), HOME e
-prefixo Wine próprios. A criação é recusada quando a RAM real não cabe outra
-sessão — nada de capacidade inventada.
+### Install, dependencies and update
 
 ```bash
-python3 studio_sessoes.py capacidade
-python3 studio_sessoes.py criar ana
-python3 studio_sessoes.py iniciar ana      # http://127.0.0.1:6100/vnc.html
-python3 studio_sessoes.py parar ana
-python3 studio_sessoes.py remover ana --dados
+sudo python3 stulua.py deps      # host packages (root)
+python3 stulua.py install       # Vinegar + config (owner)
+python3 stulua.py update --verify-seconds 40
 ```
 
-Guia completo em [docs/sessoes.md](docs/sessoes.md).
+`deps` installs Xvfb, x11vnc, websockify, noVNC, Flatpak, Mesa/Lavapipe, dbus,
+ffmpeg and procps. `install` adds Flathub, installs Vinegar and writes the
+config with Vulkan and WebView disabled. On hosts without a system D-Bus, the
+supervisor starts a private bus for Flatpak. Full guide in
+[docs/installation.md](docs/installation.md).
 
-## Atualizações com rollback
+## Personalization
+
+Stulua has a small settings file at `~/.config/stulua/settings.json`:
 
 ```bash
-python3 studio_permanente.py update --verify-seconds 90
+python3 stulua.py config
+python3 stulua.py config --timezone America/Sao_Paulo --language pt-BR
+python3 stulua.py config --list-languages
+python3 stulua.py config --list-timezones
 ```
 
-O comando guarda o commit atual do Vinegar, atualiza, valida e volta para a
-última versão boa se o Studio não permanecer vivo. Códigos de saída: `0`
-atualizado e verificado, `2` revertido, `1` falha sem volta. Detalhes em
-[docs/atualizacoes.md](docs/atualizacoes.md).
+- **Timezone**: any IANA name (`America/Sao_Paulo`, `Europe/Lisbon`,
+  `Asia/Tokyo`) or `system` to inherit the host. Stulua exports `TZ` to the
+  Studio process, so its clock and timestamps follow that timezone.
+- **Language**: `en`, `pt-BR`, `pt-PT`, `es`, `fr`, `de`, `it`, `ja`, `ko`,
+  `zh-CN`, `zh-TW`, `ru`. Stulua exports `LANG`, `LC_ALL` and `LANGUAGE` to
+  Wine/Studio. Roblox account language can still override the in-game UI.
+- `python3 stulua.py status` prints the current Studio time, timezone and
+  language. `status --json` includes the same data for scripts.
 
-## Segurança
+In Docker, set `STULUA_TIMEZONE` and `STULUA_LANGUAGE` in `compose.yaml` or the
+environment; the entrypoint saves them into the volume before launching.
 
-- Tudo escuta em `127.0.0.1`: noVNC (6080), VNC (5999) e arquivos (6200).
-- Quem alcança a tela controla o Studio logado. Nunca exponha sem túnel HTTPS
-  e autenticação na frente — ver [docs/acesso-navegador.md](docs/acesso-navegador.md).
-- Senhas nunca ficam no repositório nem no chat; a senha VNC é gerada localmente
-  com permissão `600`.
-- O servidor de arquivos aceita só extensões de projeto, tem limite de tamanho,
-  escrita atômica e recusa symlinks. `STUDIO_FILES_TOKEN` adiciona um token.
-- Cada pessoa usa a própria conta Roblox e a própria sessão.
+## Proven ✅
 
-## Limites honestos
+| Item | Evidence |
+|---|---|
+| Studio opens on Linux without GPU | Vinegar 1.9.4, Vulkan over Lavapipe, stable login screen |
+| Permanence | Supervisor + systemd `Restart=always`, backoff, RAM guard |
+| Browser screen | x11vnc + noVNC on localhost, HTTP 200 and password RFB handshake |
+| Project files | Local upload/download of `.rbxl`/`.rbxlx` on 127.0.0.1:6200 |
+| Hardware budget | `avant/stulua.hardware.json` validated and enforced by system limits |
+| Per-user sessions | Real session on `:100`/6000/6100, stop and restart |
+| Local Docker | 303 MB compressed / 1.23 GB uncompressed image, container with real Studio, noVNC 200 and healthy restart |
+| Update with rollback | Real `flatpak update`, Studio relaunched and verified |
+| Personalization | Timezone/locale applied to the Studio environment; settings CLI tested |
 
-- Renderização por software: abre e edita scripts, mas 3D pesado é lento.
-- Sem WebView, páginas internas (Toolbox etc.) podem não carregar.
-- Sem áudio no MVP.
-- Vinegar é projeto da comunidade, não oficial da Roblox.
-- Hardware artificial é **orçamento sobre capacidade real**, nunca capacidade
-  inventada.
+## Missing 🟠
 
-## Desenvolvimento
+| Item | Status |
+|---|---|
+| Owner login and real editing | No password goes through the repo; login and a saved project still pending |
+| Two sessions with queue | One real session validated; two-session/queue test pending |
+| `docker compose` on bridge | Container validated with `--network=host`; bridge compose not exercised |
+| Audio | Decided out of MVP scope ([ADR 0001](docs/adr/0001-audio.md)) |
+| Real update rollback | Update confirmed; forcing a failing verification is pending |
+| AvanT binary on the VM | Install the release or build when RAM allows |
+
+Resolution order and acceptance criteria are in
+[docs/whats-missing.md](docs/whats-missing.md).
+
+## Components
+
+| File | Role |
+|---|---|
+| `stulua.py` | Supervisor: dependencies, config, Xvfb, RAM guard, launch, backoff, status, screenshot, update/rollback, personalization |
+| `stulua_sessions.py` | Per-user sessions: own display, ports, HOME/Wine prefix, hardware slice, timezone/language overrides |
+| `stulua_files.py` | Local HTTP upload/download of projects, size cap and optional token |
+| `stulua_settings.py` | Timezone/language settings, validation and child-process environment |
+| `stulua_web.sh` | x11vnc + noVNC/websockify, localhost only |
+| `install.sh` | Dependencies, Vinegar and systemd units rendered for the real user |
+| `systemd/*.service` | Permanent services with memory, CPU and `Nice` caps |
+| `avant/stulua.hardware.json` | `avant.hardware/v1` contract: logical slices + simulated software GPU |
+| `tests/` | 81 tests: supervisor, settings, sessions, file server and repo sanity |
+
+## Per-user sessions
+
+Each session gets its own display (`:100+`), VNC/web ports (`6000+`/`6100+`),
+HOME, Wine prefix and optional timezone/language. Creation is refused when
+real RAM cannot fit another session — no invented capacity.
+
+```bash
+python3 stulua_sessions.py capacity
+python3 stulua_sessions.py create ana --timezone America/Sao_Paulo --language pt-BR
+python3 stulua_sessions.py start ana      # http://127.0.0.1:6100/vnc.html
+python3 stulua_sessions.py stop ana
+python3 stulua_sessions.py remove ana --data
+```
+
+Full guide in [docs/sessions.md](docs/sessions.md).
+
+## Project files
+
+The local server on `127.0.0.1:6200` runs through systemd (`stulua-files`) or
+the container. It accepts `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx`:
+
+```bash
+curl -X PUT --data-binary @game.rbxl http://127.0.0.1:6200/game.rbxl
+curl -O http://127.0.0.1:6200/game.rbxl
+curl 'http://127.0.0.1:6200/?json=1'
+```
+
+Default limit 256 MiB, atomic writes, symlink/path rejection and an optional
+token (`STULUA_FILES_TOKEN`, header `X-Stulua-Token`). Details in
+[docs/files.md](docs/files.md).
+
+## Updates with rollback
+
+```bash
+python3 stulua.py update --verify-seconds 90
+```
+
+The command records the current Vinegar commit, updates, verifies, and returns
+to the last good version if Studio does not stay alive. Exit codes: `0` updated
+and verified, `2` rolled back, `1` unrecoverable failure. See
+[docs/updates.md](docs/updates.md).
+
+## Security
+
+- Everything listens on `127.0.0.1`: noVNC (6080), VNC (5999) and files (6200).
+- Whoever reaches the screen controls the logged-in Studio. Never expose it
+  without an HTTPS tunnel and authentication in front — see
+  [docs/browser-access.md](docs/browser-access.md).
+- Passwords never live in the repository or in chat; the VNC password is
+  generated locally with mode `600`.
+- The file server accepts project extensions only, has a size cap, atomic
+  writes and rejects symlinks. `STULUA_FILES_TOKEN` adds a token.
+- Each person uses their own Roblox account and their own session.
+
+## Honest limits
+
+- Software rendering: scripts and light scenes work, heavy 3D is slow.
+- Without WebView, internal pages (Toolbox etc.) may not load.
+- Copy/paste relies on x11vnc default polling; the framebuffer is fixed and
+  noVNC only scales the image.
+- Roblox UI language can follow the account, not only `LANG`; Stulua sets the
+  process locale and timezone, which is the best a Wine wrapper can do.
+- No audio in the MVP.
+- Vinegar is a community project, not an official Roblox product.
+- Artificial hardware is a **budget over real capacity**, never invented
+  capacity.
+- The GitHub repository slug is still `roblox-studio-permanente`; the project
+  name is Stulua.
+
+## Development
 
 ```bash
 python3 -m pip install pytest ruff shellcheck-py
 make check          # ruff + shellcheck + pytest
-make docker         # build da imagem
+make docker         # image build
 ```
 
-## Documentação
+## Documentation
 
-- [O que falta](docs/o-que-falta.md) — estado, bloqueios e critério de pronto
-- [Arquitetura](docs/arquitetura.md) — fluxo, portas, diretórios de estado
-- [Sessões](docs/sessoes.md) — uso, capacidade e isolamento
-- [Atualizações](docs/atualizacoes.md) — update e rollback
-- [Acesso pelo navegador](docs/acesso-navegador.md) — túnel e autenticação
-- [Docker local](docs/docker-local.md) — uso e segurança
-- [Solução de problemas](docs/troubleshooting.md) — falhas conhecidas
-- [Segurança](SECURITY.md) — modelo de ameaça
-- [Contribuição](CONTRIBUTING.md) — estilo e verificação
+- [What is missing](docs/whats-missing.md) — state, blockers, acceptance criteria
+- [Architecture](docs/architecture.md) — flow, ports, state directories
+- [Install](docs/installation.md) — deps, install, update and systemd
+- [Sessions](docs/sessions.md) — usage, capacity, isolation
+- [Files](docs/files.md) — local upload/download and limits
+- [Updates](docs/updates.md) — update and rollback
+- [Browser access](docs/browser-access.md) — tunnel and authentication
+- [Docker](docs/docker.md) — usage and security
+- [Troubleshooting](docs/troubleshooting.md) — known failures
+- [Security](SECURITY.md) — threat model
+- [Contributing](CONTRIBUTING.md) — style and verification
 - [Changelog](CHANGELOG.md)
 
-Feito para o ecossistema Luna. Licença MIT.
+Built for the Luna ecosystem. MIT license.

@@ -1,20 +1,20 @@
-## O que mudou
+## What changed
 
-<!-- Descreva o problema e a solução em poucas linhas. -->
+<!-- Describe the problem and the solution in a few lines. -->
 
-## Como foi verificado
+## How it was verified
 
-<!-- Cole comandos e resultados. Ex.: make check -> 60 passed, ruff/shellcheck limpos. -->
+<!-- Paste commands and results. Example: make check -> 81 passed, ruff/shellcheck clean. -->
 
 ## Checklist
 
-- [ ] `make check` limpo (ruff, shellcheck, pytest)
-- [ ] Nenhuma porta nova fora de `127.0.0.1`
-- [ ] Nenhum segredo, log, senha ou prefixo Wine no commit
-- [ ] `docs/o-que-falta.md` atualizado se o estado mudou
-- [ ] Alegações de "provado" têm comando/run/data; o resto ficou como pendente
-- [ ] README/docs atualizados se o comportamento visível mudou
+- [ ] `make check` clean (ruff, shellcheck, pytest)
+- [ ] No new port outside `127.0.0.1`
+- [ ] No secret, log, password or Wine prefix in the commit
+- [ ] `docs/whats-missing.md` updated if the state changed
+- [ ] "Proven" claims have a command/run/date; the rest stayed pending
+- [ ] README/docs updated if visible behavior changed
 
-## Riscos e limites
+## Risks and limits
 
-<!-- O que não foi testado e por quê. -->
+<!-- What was not tested and why. -->

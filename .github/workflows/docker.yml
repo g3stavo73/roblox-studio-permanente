@@ -15,24 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build da imagem (teste real do Dockerfile)
+      - name: Build image (real Dockerfile test)
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
-          tags: studio-permanente:ci
+          tags: stulua:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Compilar modulos dentro da imagem
+      - name: Compile modules inside the image
         run: >-
-          docker run --rm --entrypoint python3 studio-permanente:ci
-          -m py_compile /app/studio_permanente.py /app/studio_sessoes.py
-          /app/studio_arquivos.py
-      - name: Smoke test do CLI
+          docker run --rm --entrypoint python3 stulua:ci
+          -m py_compile /app/stulua.py /app/stulua_sessions.py
+          /app/stulua_files.py /app/stulua_settings.py
+      - name: CLI smoke test
         run: >-
-          docker run --rm --entrypoint python3 studio-permanente:ci
-          /app/studio_permanente.py --version
-      - name: Smoke test do shell
+          docker run --rm --entrypoint python3 stulua:ci
+          /app/stulua.py --version
+      - name: Shell smoke test
         run: >-
-          docker run --rm --entrypoint bash studio-permanente:ci
-          -n /app/studio_web.sh /app/docker-entrypoint.sh
+          docker run --rm --entrypoint bash stulua:ci
+          -n /app/stulua_web.sh /app/docker-entrypoint.sh

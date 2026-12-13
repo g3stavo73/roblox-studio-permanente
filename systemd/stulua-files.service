@@ -1,0 +1,20 @@
+[Unit]
+Description=Stulua project files (HTTP, localhost only)
+After=stulua.service
+Wants=stulua.service
+
+[Service]
+Type=simple
+User=@USER@
+Environment=HOME=@HOME@
+WorkingDirectory=@PROJECT@
+ExecStart=@PYTHON@ @PROJECT@/stulua_files.py
+Restart=always
+RestartSec=10
+MemoryMax=128M
+CPUQuota=25%
+Nice=10
+# No public port: the server listens only on 127.0.0.1:6200.
+
+[Install]
+WantedBy=multi-user.target

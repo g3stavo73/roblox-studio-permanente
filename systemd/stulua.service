@@ -1,0 +1,24 @@
+[Unit]
+Description=Stulua - permanent Roblox Studio (Vinegar/Wine, software Vulkan)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Environment=HOME=@HOME@
+WorkingDirectory=@PROJECT@
+# Host dependencies as root (apt); the "-" keeps the service up when apt is
+# busy - the supervisor also checks before launching.
+ExecStartPre=-+/usr/bin/env STULUA_LOG_STDERR=1 @PYTHON@ @PROJECT@/stulua.py deps
+ExecStart=@PYTHON@ @PROJECT@/stulua.py run
+Restart=always
+RestartSec=15
+# An idle Studio uses ~1.6 GB; cap it so it cannot take down the VM.
+MemoryMax=3G
+MemoryHigh=2G
+CPUQuota=200%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,11 +1,11 @@
 services:
-  studio:
+  stulua:
     build: .
-    image: studio-permanente
-    container_name: studio-permanente
+    image: stulua
+    container_name: stulua
     restart: unless-stopped
     init: true
-    # Orcamento do hardware artificial AvanT (avant/studio.hardware.json)
+    # AvanT artificial hardware budget (avant/stulua.hardware.json)
     mem_limit: 3g
     memswap_limit: 3g
     cpus: 2.0
@@ -13,11 +13,15 @@ services:
     shm_size: 512m
     security_opt:
       - no-new-privileges:true
+    environment:
+      # Optional personalization; also editable with `docker compose exec`.
+      STULUA_TIMEZONE: ${STULUA_TIMEZONE:-system}
+      STULUA_LANGUAGE: ${STULUA_LANGUAGE:-en}
     ports:
-      # SOMENTE localhost: nao exponha esta porta para a rede/internet.
+      # LOCALHOST ONLY: do not expose this port to the network or internet.
       - "127.0.0.1:6080:6080"
     volumes:
-      - studio-home:/home/studio
+      - stulua-home:/home/stulua
     stop_grace_period: 20s
 volumes:
-  studio-home:
+  stulua-home:
