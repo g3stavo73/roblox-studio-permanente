@@ -39,8 +39,9 @@ if [ ! -S "$SOCK" ]; then
   exit 1
 fi
 
+# Clipboard ja vem ligado por padrao no x11vnc; -clipboard derruba o servico.
 x11vnc -display "$DISPLAY_NUM" -localhost -rfbport "$VNC_PORT" \
-  -rfbauth "$PASS_FILE" -forever -shared -noxdamage -clipboard \
+  -rfbauth "$PASS_FILE" -forever -shared -noxdamage \
   -o "$STATE/x11vnc.log" &
 VNC_PID=$!
 websockify --web="$NOVNC_WEB" "127.0.0.1:${WEB_PORT}" \
