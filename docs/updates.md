@@ -13,7 +13,9 @@ The command:
 1. records the current Vinegar Flatpak commit;
 2. runs `flatpak update --user -y`;
 3. optionally opens Studio for `--verify-seconds`;
-4. rolls back to the previous commit if verification fails.
+4. rolls back to the previous commit if verification fails;
+5. reads the commit again after the rollback and reports failure if it does not
+   match the recorded target.
 
 Exit codes:
 
@@ -42,9 +44,18 @@ python3 stulua.py update --verify-seconds 40
 python3 stulua.py status
 ```
 
-If verification fails, the log shows the rollback target and the result. A real
-update was exercised in this revision and Studio relaunched successfully; a
-forced failing verification/rollback still needs a future update to test.
+If verification fails, the log shows the rollback target and the result. To
+exercise the rollback path deliberately, without waiting for a broken release:
+
+```bash
+python3 stulua.py update --force-rollback
+```
+
+This updates first, forces verification to fail, rolls back and checks the
+resulting commit. Exit code `2` means the rollback completed and the commit was
+restored. A real run in this revision returned `2` and restored
+`addf1c36…`; the command also refuses to claim success if Flatpak reports a
+different commit after the rollback.
 
 ## Without a system D-Bus
 

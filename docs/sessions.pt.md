@@ -4,8 +4,9 @@
 
 Cada pessoa pode ter a própria sessão: display, portas, HOME/prefixo Wine,
 fatia de hardware artificial e fuso/idioma opcionais. O objetivo é isolar
-estado e ter uma fila honesta — se a RAM real não cabe outra sessão, a criação é
-recusada.
+estado e ter uma fila honesta — se a RAM real não cabe outra sessão, `create`
+é recusado, a menos que você use `--queue`; `start` espera capacidade em vez de
+fazer overcommit.
 
 ## Uso
 
@@ -14,6 +15,8 @@ python3 stulua_sessions.py capacity
 python3 stulua_sessions.py create ana --timezone America/Sao_Paulo --language pt-BR
 python3 stulua_sessions.py start ana
 # abra http://127.0.0.1:6100/vnc.html
+python3 stulua_sessions.py create bia --queue
+python3 stulua_sessions.py start bia --wait-seconds 300
 python3 stulua_sessions.py status
 python3 stulua_sessions.py stop ana
 python3 stulua_sessions.py remove ana --data
@@ -57,7 +60,9 @@ define o mínimo por sessão. A regra é:
 MemAvailable >= RAM_PER_SESSION_MB * (sessões_ativas + 1)
 ```
 
-Se falhar, `create` e `start` retornam erro com o cálculo explícito. Não há
+Se falhar, `create` retorna erro com o cálculo explícito. `create --queue`
+guarda a definição no estado `queued`; `start --wait-seconds N` move para
+`waiting`, confere a RAM real de novo e lança quando houver capacidade. Não há
 overcommit: o número de sessões ativas nunca passa do que a RAM real permite.
 
 ## Estado
@@ -86,7 +91,10 @@ overcommit: o número de sessões ativas nunca passa do que a RAM real permite.
 
 Arquivos antigos (sem `schema`, ou com chaves `sessoes`, `nome`,
 `definida`/`ativa`) são lidos e convertidos. `pids.json` dentro do HOME da
-sessão rastreia processos vivos para o `stop`.
+sessão rastreia processos vivos para o `stop` como registros `{pid, starttime}`.
+Um PID reutilizado cujo starttime não bate é ignorado, então `stop` não mata
+processo alheio. Um lock `fcntl` serializa o ciclo ler-modificar-salvar entre
+comandos concorrentes.
 
 ## Ciclo de vida
 
@@ -117,9 +125,10 @@ capacidade desta VM é uma sessão ativa por vez.
 
 ## Limites honestos
 
-- Esta VM suporta **1 sessão ativa por vez** com Studio real; o código permite
-  mais só quando a RAM medida permite.
+- A capacidade depende da RAM medida. Esta VM rodou duas sessões reais; uma
+  terceira precisaria de mais ~1,2 GiB disponíveis.
 - Cada sessão tem o próprio login Roblox; compartilhar conta viola as regras da
   plataforma.
-- O teste de integração com dois Studios reais não foi executado nesta VM (ver
-  [whats-missing.pt.md](whats-missing.pt.md), item 4.3).
+- A segunda janela do Studio pode mostrar o fallback "Launch Failed" da Roblox
+  com a interface já aberta; use "Login via Browser" ou tente de novo. É uma
+  limitação do caminho de login da Roblox, não uma queda do Stulua.

@@ -13,7 +13,9 @@ O comando:
 1. guarda o commit atual do Flatpak do Vinegar;
 2. roda `flatpak update --user -y`;
 3. opcionalmente abre o Studio por `--verify-seconds`;
-4. volta ao commit anterior se a validação falhar.
+4. volta ao commit anterior se a validação falhar;
+5. lê o commit de novo depois do rollback e falha se ele não for o alvo
+   registrado.
 
 Códigos de saída:
 
@@ -42,9 +44,18 @@ python3 stulua.py update --verify-seconds 40
 python3 stulua.py status
 ```
 
-Se a validação falhar, o log mostra o alvo do rollback e o resultado. Uma
-atualização real foi exercitada nesta revisão e o Studio relançou; forçar uma
-validação que falhe/rollback ainda depende de uma atualização futura.
+Se a validação falhar, o log mostra o alvo do rollback e o resultado. Para
+exercitar o rollback de propósito, sem esperar uma release quebrada:
+
+```bash
+python3 stulua.py update --force-rollback
+```
+
+Ele atualiza primeiro, força a validação a falhar, reverte e confere o commit
+resultante. Código `2` significa rollback concluído e commit restaurado. Uma
+execução real nesta revisão retornou `2` e restaurou `addf1c36…`; o comando
+também se recusa a declarar sucesso se o Flatpak informar outro commit depois
+do rollback.
 
 ## Sem D-Bus de sistema
 

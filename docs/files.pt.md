@@ -16,6 +16,10 @@ python3 stulua_files.py \
   --token "$STULUA_FILES_TOKEN"
 ```
 
+`--host` usa `127.0.0.1` por padrão; `STULUA_FILES_BIND` define o mesmo valor.
+Só mude para `0.0.0.0` dentro de um container cuja porta é publicada no loopback
+do host.
+
 O systemd sobe como `stulua-files`; o Docker sobe pelo entrypoint. O diretório
 padrão é `~/.local/share/stulua/projects`.
 
@@ -61,17 +65,25 @@ curl -H "X-Stulua-Token: $STULUA_FILES_TOKEN" \
 ## Limites e segurança
 
 - Tamanho máximo padrão: 256 MiB (`STULUA_FILES_MAX_BYTES`).
-- Escrita atômica: grava em `.part` e renomeia no final.
-- Sem symlinks, sem separadores de caminho e sem sobrescrever diretório.
+- Escrita atômica: grava em `.part` único, faz `fsync` e renomeia.
+- Sem symlinks (`O_NOFOLLOW` no download), sem separadores e sem diretórios.
+- Respostas de erro fecham a conexão para um corpo não lido não desalinhar a
+  próxima requisição num keep-alive.
 - Token opcional (`STULUA_FILES_TOKEN` ou `--token`), comparado em tempo
   constante.
 - Escuta só em loopback. Para usar de outra máquina, passe por túnel
   autenticado; nunca publique a porta 6200 direto.
 
-No Docker, a porta 6200 não é publicada por padrão. Para alcançar do host,
-adicione ao compose:
+No Docker, a porta 6200 não é publicada por padrão. Numa rede bridge, publique
+em loopback e faça o servidor escutar na interface do container:
 
 ```yaml
-ports:
-  - "127.0.0.1:6200:6200"
+services:
+  stulua:
+    environment:
+      STULUA_FILES_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:6200:6200"
 ```
+
+Com `--network=host`, deixe `STULUA_FILES_BIND` em `127.0.0.1`.

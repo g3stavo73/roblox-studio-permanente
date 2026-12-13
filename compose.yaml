@@ -17,6 +17,8 @@ services:
       # Optional personalization; also editable with `docker compose exec`.
       STULUA_TIMEZONE: ${STULUA_TIMEZONE:-system}
       STULUA_LANGUAGE: ${STULUA_LANGUAGE:-en}
+      # Container-internal bind; the host publishes only 127.0.0.1:6080.
+      STULUA_WEB_BIND: 0.0.0.0
     ports:
       # LOCALHOST ONLY: do not expose this port to the network or internet.
       - "127.0.0.1:6080:6080"

@@ -21,7 +21,10 @@ or the file server controls Studio and the active account's projects.
 
 ## Guaranteed properties
 
-- noVNC (6080), VNC (5999) and files (6200) listen **only** on `127.0.0.1`.
+- noVNC (6080), VNC (5999) and files (6200) listen **only** on `127.0.0.1` on
+  the host. Inside a bridge container, `STULUA_WEB_BIND` /
+  `STULUA_FILES_BIND` may be `0.0.0.0`, but the host port is still published
+  on `127.0.0.1` only.
 - The file server rejects paths with slashes, `..`, symlinks and extensions
   outside `.rbxl/.rbxlx/.rbxm/.rbxmx`.
 - Uploads have a limit (`STULUA_FILES_MAX_BYTES`, default 256 MiB), are written

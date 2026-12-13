@@ -140,3 +140,8 @@ def test_atomic_write_leaves_no_partial(server, tmp_path):
     request(server, "PUT", "/game.rbxl", b"abc")
     remaining = [p.name for p in (tmp_path / "projects").iterdir()]
     assert remaining == ["game.rbxl"]
+
+
+def test_directory_with_extension_is_not_downloaded(server, tmp_path):
+    (tmp_path / "projects" / "dir.rbxl").mkdir()
+    assert request(server, "GET", "/dir.rbxl")[0] == 404

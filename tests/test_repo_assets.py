@@ -73,7 +73,8 @@ def test_docs_links_resolve():
 def test_compose_publishes_localhost_only():
     text = (ROOT / "compose.yaml").read_text()
     assert '"127.0.0.1:6080:6080"' in text
-    assert "0.0.0.0" not in text
+    assert '"0.0.0.0:' not in text
+    assert "STULUA_WEB_BIND: 0.0.0.0" in text
 
 
 def test_gitignore_covers_local_state():

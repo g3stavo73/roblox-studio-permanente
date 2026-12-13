@@ -46,13 +46,20 @@ docker compose exec stulua python3 /app/stulua.py status
 | noVNC | 127.0.0.1:6080 | Tela do Studio |
 | Arquivos | não publicada | 127.0.0.1:6200 **dentro** do container |
 
-O servidor de arquivos é alcançável dentro do container. Para usar do host,
-publique a porta explicitamente em `127.0.0.1` (nunca `0.0.0.0`):
+O servidor de arquivos é alcançável dentro do container. Para usar do host numa
+rede bridge, publique a porta em `127.0.0.1` (nunca `0.0.0.0`) e faça o servidor
+escutar na interface do container:
 
 ```yaml
-ports:
-  - "127.0.0.1:6200:6200"
+services:
+  stulua:
+    environment:
+      STULUA_FILES_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:6200:6200"
 ```
+
+Com `--network=host`, mantenha `STULUA_FILES_BIND` em `127.0.0.1`.
 
 ## Saúde do container
 
@@ -82,15 +89,18 @@ caminho recomendado.
 - Upload e download de `.rbxl` funcionaram em `127.0.0.1:6200`.
 - `docker restart` voltou `healthy`, com Xvfb e Studio novamente e sem baixar
   tudo de novo.
-
-O teste usou `docker run --network=host` porque o daemon deste ambiente roda com
-`--bridge=none`. O compose publicado em `127.0.0.1:6080` é o caminho normal num
-daemon com bridge.
+- O runtime do compose foi exercitado numa rede bridge criada pelo usuário
+  depois de `docker build --network=host`: o container ficou `healthy` e
+  `127.0.0.1:6080/vnc.html` retornou HTTP 200. A correção principal é
+  `STULUA_WEB_BIND=0.0.0.0` **dentro** do container; a publicação no host
+  continua em `127.0.0.1:6080`. Neste daemon (`--bridge=none`), o
+  `compose --build` também precisa da imagem pré-construída com rede host; num
+  daemon normal isso não é necessário.
 
 ## Limites do Docker
 
-- Build e runtime do container foram validados aqui; `docker compose` em rede
-  bridge não foi exercitado neste ambiente.
+- O compose em bridge foi validado com a rede criada pelo usuário; o daemon
+  ainda sobe com `--bridge=none`, então a rede `bridge` padrão não é usada.
 - O Vinegar é instalado via Flatpak dentro do container. Em hosts onde
   flatpak/bubblewrap não funciona em container, o supervisor registra a falha e
   tenta de novo; use o caminho systemd numa VM dedicada.

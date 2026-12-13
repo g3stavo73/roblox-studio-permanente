@@ -5,7 +5,8 @@
 Each person can have their own session: separate virtual display, ports,
 HOME/Wine prefix, artificial-hardware slice and optional timezone/language. The
 goal is state isolation and an honest queue — if real RAM cannot fit another
-session, creation is refused.
+session, `create` is refused unless you explicitly queue it, and `start` waits
+for capacity instead of overcommitting.
 
 ## Usage
 
@@ -14,6 +15,8 @@ python3 stulua_sessions.py capacity
 python3 stulua_sessions.py create ana --timezone America/Sao_Paulo --language pt-BR
 python3 stulua_sessions.py start ana
 # open http://127.0.0.1:6100/vnc.html
+python3 stulua_sessions.py create bia --queue
+python3 stulua_sessions.py start bia --wait-seconds 300
 python3 stulua_sessions.py status
 python3 stulua_sessions.py stop ana
 python3 stulua_sessions.py remove ana --data
@@ -57,9 +60,11 @@ defines the minimum per session. The rule is:
 MemAvailable >= RAM_PER_SESSION_MB * (active_sessions + 1)
 ```
 
-If the condition fails, `create` and `start` return an error with the explicit
-calculation. There is no overcommit: the number of active sessions is never
-higher than real RAM allows.
+If the condition fails, `create` returns an error with the explicit
+calculation. `create --queue` stores the definition with state `queued`;
+`start --wait-seconds N` moves it to `waiting`, rechecks real RAM and launches
+when capacity appears. There is no overcommit: the number of active sessions is
+never higher than real RAM allows.
 
 ## State
 
@@ -87,7 +92,10 @@ higher than real RAM allows.
 
 Old files (without `schema`, or with Portuguese keys such as `sessoes`, `nome`,
 `definida`/`ativa`) are read and converted. `pids.json` inside the session HOME
-tracks live processes for `stop`.
+tracks live processes for `stop` as `{pid, starttime}` records. A reused PID
+whose starttime no longer matches is ignored, so `stop` cannot kill an unrelated
+process. A `fcntl` lock serializes state read-modify-write between concurrent
+commands.
 
 ## Lifecycle
 
@@ -107,20 +115,20 @@ needed. `remove --data` also deletes the HOME/Wine prefix.
 
 ## Validated live
 
-The `ana` session was created and started with display `:100`, VNC `6000`, web
-`6100` and hardware `{cpu_units: 2, ram_gb: 2, gpu: simulated}`. Real Studio
-opened, the session was stopped and restarted without orphan processes, and
-`kombucha`/`versions` symlinks pointed to the global HOME while
-`appdata`/`prefixes` stayed inside the session.
-
-A test with **two** sessions at the same time or in the queue is still pending;
-this VM's capacity is one active session at a time.
+Two sessions were started at the same time on this VM: `ana` on
+`:100`/6000/6100 and `bia` on `:101`/6001/6101. Both displays served noVNC with
+HTTP 200, both Studio processes were alive, screenshots captured the Studio
+windows (one reached the sign-in QR screen, the other showed the
+"Launch Failed / Login via Browser" fallback), and `stop` left no live PIDs.
+`kombucha`/`versions` were symlinked from the global HOME while
+`appdata`/`prefixes` stayed inside each session.
 
 ## Honest limits
 
-- This VM capacity is **1 active session at a time** with real Studio; the code
-  allows more only when measured RAM permits.
+- Capacity depends on measured RAM. This VM ran two real sessions; a third
+  would need roughly another 1.2 GiB available.
 - Each session has its own Roblox login; sharing an account violates the
   platform rules.
-- The two-real-Studio integration test has not been executed on this VM (see
-  [whats-missing.md](whats-missing.md), item 6.2).
+- The second Studio window can show Roblox's own "Launch Failed" fallback while
+  the UI is already up; use "Login via Browser" or retry. That is a Roblox
+  login-path limitation, not a Stulua crash.

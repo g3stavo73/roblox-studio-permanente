@@ -23,6 +23,7 @@ import argparse
 import hmac
 import json
 import os
+import stat
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -63,7 +64,10 @@ class Store:
             if (path.is_symlink() or not path.is_file()
                     or path.suffix.lower() not in EXTS):
                 continue
-            stat = path.stat()
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
             items.append({"name": path.name, "size": stat.st_size,
                           "modified": int(stat.st_mtime)})
         return items
@@ -84,6 +88,8 @@ class Store:
                         raise ValueError("body is shorter than Content-Length")
                     tmp.write(chunk)
                     remaining -= len(chunk)
+                tmp.flush()
+                os.fsync(tmp.fileno())
             os.chmod(tmp_name, 0o600)
             os.replace(tmp_name, path)
         except Exception:
@@ -117,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _error(self, status: int, message: str) -> None:
+        # Never reuse a connection with an unread request body.
+        self.close_connection = True
         self._json(status, {"error": message})
 
     def _route(self) -> tuple[str, dict]:
@@ -141,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
@@ -153,16 +163,28 @@ class Handler(BaseHTTPRequestHandler):
         if not target.is_file():
             self._error(404, "file not found")
             return
-        size = target.stat().st_size
+        try:
+            fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                os.close(fd)
+                self._error(404, "file not found")
+                return
+        except OSError:
+            self._error(404, "file not found")
+            return
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Length", str(info.st_size))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Disposition",
                          f"attachment; filename*=UTF-8''{quote(target.name)}")
         self.end_headers()
         if self.command == "HEAD":
+            os.close(fd)
             return
-        with target.open("rb") as fh:
+        with os.fdopen(fd, "rb") as fh:
             while chunk := fh.read(CHUNK):
                 self.wfile.write(chunk)
 
@@ -238,12 +260,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--port", type=int, default=6200)
+    parser.add_argument("--host", default=os.environ.get("STULUA_FILES_BIND",
+                                                          "127.0.0.1"))
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--token", default=os.environ.get("STULUA_FILES_TOKEN"))
     args = parser.parse_args(argv)
-    server = create_server(args.dir, args.port, max_bytes=args.max_bytes,
-                           token=args.token)
-    print(f"Stulua files at http://127.0.0.1:{args.port} "
+    server = create_server(args.dir, args.port, host=args.host,
+                           max_bytes=args.max_bytes, token=args.token)
+    print(f"Stulua files at http://{args.host}:{args.port} "
           f"(dir={args.dir}, limit={args.max_bytes} bytes)", flush=True)
     try:
         server.serve_forever()

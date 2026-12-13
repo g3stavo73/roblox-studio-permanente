@@ -4,11 +4,12 @@
 Each session gets its own virtual display (Xvfb), VNC/noVNC ports, Wine
 prefix (private HOME) and artificial-hardware slice. The queue respects real
 capacity: if available RAM cannot fit another session, creation is refused
-instead of promising capacity that does not exist.
+unless `--queue` is used, and `start --wait-seconds` waits instead of promising
+capacity that does not exist.
 
 Usage:
-    stulua_sessions.py create <name> [--timezone TZ] [--language LANG]
-    stulua_sessions.py start <name>
+    stulua_sessions.py create <name> [--queue] [--timezone TZ] [--language LANG]
+    stulua_sessions.py start <name> [--wait-seconds N]
     stulua_sessions.py stop <name>
     stulua_sessions.py remove <name> [--data]
     stulua_sessions.py list
@@ -20,6 +21,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -28,7 +31,9 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import stulua as sp
@@ -81,9 +86,18 @@ def load(path: Path = STATE_FILE) -> dict[str, dict]:
 
 def save(sessions: dict[str, dict], path: Path = STATE_FILE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps({"schema": SCHEMA, "sessions": sessions}, indent=2))
-    tmp.replace(path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".",
+                                    suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as tmp:
+            tmp.write(json.dumps({"schema": SCHEMA, "sessions": sessions},
+                                 indent=2))
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def used_indexes(sessions: dict[str, dict]) -> set[int]:
@@ -142,7 +156,34 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 
-def running_pids(name: str, base: Path = BASE) -> dict[str, int]:
+def _proc_start(pid: int) -> str | None:
+    """Linux starttime of a process, used to detect PID reuse."""
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text()
+        fields = raw.rsplit(")", 1)[1].split()
+        return fields[19]
+    except (OSError, IndexError):
+        return None
+
+
+def _pid_record(pid: int) -> dict:
+    return {"pid": pid, "start": _proc_start(pid)}
+
+
+def _entry_alive(entry) -> bool:
+    if isinstance(entry, int):
+        return _pid_alive(entry)
+    try:
+        pid = int(entry["pid"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not _pid_alive(pid):
+        return False
+    expected = entry.get("start")
+    return expected is None or _proc_start(pid) == str(expected)
+
+
+def _read_pid_entries(name: str, base: Path = BASE) -> dict[str, dict]:
     path = pids_path(name, base)
     if not path.exists():
         return {}
@@ -150,7 +191,18 @@ def running_pids(name: str, base: Path = BASE) -> dict[str, int]:
         data = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
         return {}
-    return {key: pid for key, pid in data.items() if _pid_alive(int(pid))}
+    return data if isinstance(data, dict) else {}
+
+
+def running_pids(name: str, base: Path = BASE) -> dict[str, int]:
+    """Live PIDs whose process identity still matches the recorded one."""
+    result = {}
+    for key, entry in _read_pid_entries(name, base).items():
+        if not _entry_alive(entry):
+            continue
+        pid = entry if isinstance(entry, int) else entry["pid"]
+        result[key] = int(pid)
+    return result
 
 
 def is_running(name: str, base: Path = BASE) -> bool:
@@ -161,8 +213,15 @@ def active_count(sessions: dict[str, dict], base: Path = BASE) -> int:
     return sum(1 for name in sessions if is_running(name, base))
 
 
-def _terminate(pid: int, timeout_s: float = 8.0) -> None:
+def _same_process(pid: int, start: str | None = None) -> bool:
     if not _pid_alive(pid):
+        return False
+    return start is None or _proc_start(pid) == str(start)
+
+
+def _terminate(pid: int, start: str | None = None,
+               timeout_s: float = 8.0) -> None:
+    if not _same_process(pid, start):
         return
     try:
         os.killpg(os.getpgid(pid), signal.SIGTERM)
@@ -173,7 +232,7 @@ def _terminate(pid: int, timeout_s: float = 8.0) -> None:
             return
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        if not _pid_alive(pid):
+        if not _same_process(pid, start):
             return
         time.sleep(0.2)
     try:
@@ -191,6 +250,35 @@ def _xvfb_pids(display: str) -> list[int]:
     result = subprocess.run(["pgrep", "-f", f"Xvfb {display} "],
                             capture_output=True, text=True)
     return [int(p) for p in result.stdout.split() if p.isdigit()]
+
+
+@contextlib.contextmanager
+def state_lock(path: Path = STATE_FILE):
+    """Serialize read-modify-write of the session state across processes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = path.with_name(path.name + ".lock")
+    with lock.open("a+") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def wait_for_capacity(available_mb: Callable[[], int] | int, active: int,
+                      timeout_s: float = 0.0, poll_s: float = 5.0,
+                      sleep: Callable[[float], None] = time.sleep,
+                      clock: Callable[[], float] = time.monotonic) -> bool:
+    """Wait until one more session fits, or return False on timeout."""
+    read = available_mb if callable(available_mb) else lambda: available_mb
+    deadline = clock() + max(0.0, timeout_s)
+    while True:
+        if can_fit_one(read(), active):
+            return True
+        remaining = deadline - clock()
+        if remaining <= 0:
+            return False
+        sleep(min(poll_s, remaining))
 
 
 def _password_file(session_path: Path) -> Path:
@@ -245,145 +333,185 @@ def session_settings(session: dict) -> settings_mod.Settings:
 def create(name: str, path: Path = STATE_FILE, base: Path = BASE,
            available_mb: int | None = None, active_now: int | None = None,
            hardware: dict | None = None, timezone: str | None = None,
-           language: str | None = None) -> dict:
+           language: str | None = None, queue: bool = False) -> dict:
     if not NAME_RE.fullmatch(name):
         raise SessionError(
             "invalid name: use 1-32 characters [a-z0-9_-], starting with a letter/number")
-    sessions = load(path)
-    if name in sessions:
-        return sessions[name]
-    free_mb = sp.available_kb() // 1024 if available_mb is None else available_mb
-    running = active_count(sessions, base) if active_now is None else active_now
-    if not can_fit_one(free_mb, running):
-        raise CapacityError(
-            f"available RAM {free_mb} MB cannot fit another session "
-            f"({RAM_PER_SESSION_MB} MB x {running + 1}); wait or stop a session")
-    index = next_index(sessions)
-    hw = hardware or sp.artificial_hardware()
-    home = session_dir(name, base)
-    home.mkdir(parents=True, exist_ok=True)
-    session = {
-        "name": name,
-        "index": index,
-        "display": f":{DISPLAY_BASE + index}",
-        "vnc_port": VNC_BASE + index,
-        "web_port": WEB_BASE + index,
-        "hardware": {"cpu_units": hw["cpu_units"], "ram_gb": hw["ram_gb"],
-                     "gpu": "simulated"},
-        "home": str(home),
-        "state": "defined",
-    }
-    if timezone:
-        session["timezone"] = settings_mod.validate_timezone(timezone)
-    if language:
-        session["language"] = settings_mod.normalize_language(language)
-    sessions[name] = session
-    save(sessions, path)
-    return session
+    with state_lock(path):
+        sessions = load(path)
+        if name in sessions:
+            return sessions[name]
+        free_mb = sp.available_kb() // 1024 if available_mb is None else available_mb
+        running = active_count(sessions, base) if active_now is None else active_now
+        fits = can_fit_one(free_mb, running)
+        if not fits and not queue:
+            raise CapacityError(
+                f"available RAM {free_mb} MB cannot fit another session "
+                f"({RAM_PER_SESSION_MB} MB x {running + 1}); wait or stop a session")
+        index = next_index(sessions)
+        hw = hardware or sp.artificial_hardware()
+        home = session_dir(name, base)
+        home.mkdir(parents=True, exist_ok=True)
+        session = {
+            "name": name,
+            "index": index,
+            "display": f":{DISPLAY_BASE + index}",
+            "vnc_port": VNC_BASE + index,
+            "web_port": WEB_BASE + index,
+            "hardware": {"cpu_units": hw["cpu_units"], "ram_gb": hw["ram_gb"],
+                         "gpu": "simulated"},
+            "home": str(home),
+            "state": "defined" if fits else "queued",
+        }
+        if timezone:
+            session["timezone"] = settings_mod.validate_timezone(timezone)
+        if language:
+            session["language"] = settings_mod.normalize_language(language)
+        sessions[name] = session
+        save(sessions, path)
+        return session
 
 
 def start(name: str, path: Path = STATE_FILE, base: Path = BASE,
-          screen: str = sp.SCREEN) -> dict:
-    sessions = load(path)
-    if name not in sessions:
-        raise SessionError(f"unknown session: {name}")
-    session = sessions[name]
-    if is_running(name, base):
+          screen: str = sp.SCREEN, wait_seconds: float = 0.0) -> dict:
+    deadline = time.monotonic() + wait_seconds if wait_seconds > 0 else None
+    while True:
+        sessions = load(path)
+        if name not in sessions:
+            raise SessionError(f"unknown session: {name}")
+        session = sessions[name]
+        if is_running(name, base):
+            return session
+        free_mb = sp.available_kb() // 1024
+        running = active_count(sessions, base)
+        if can_fit_one(free_mb, running):
+            break
+        if deadline is None:
+            raise CapacityError(
+                f"available RAM {free_mb} MB cannot fit session {name} now")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            session["state"] = "queued"
+            save(sessions, path)
+            raise CapacityError(
+                f"session {name} still does not fit after {wait_seconds:.0f}s")
+        session["state"] = "waiting"
+        save(sessions, path)
+        time.sleep(min(5.0, remaining))
+
+    with state_lock(path):
+        sessions = load(path)
+        session = sessions[name]
+        if is_running(name, base):
+            return session
+        free_mb = sp.available_kb() // 1024
+        running = active_count(sessions, base)
+        if not can_fit_one(free_mb, running):
+            raise CapacityError(
+                f"available RAM {free_mb} MB cannot fit session {name} now")
+        display = session["display"]
+        for port in (session["vnc_port"], session["web_port"]):
+            if not port_free(port):
+                raise SessionError(f"port {port} is busy; stop the process using it")
+
+        home = Path(session["home"])
+        if not sp.vinegar_binary().exists():
+            raise SessionError("Vinegar missing; run 'install' before starting a session")
+        x11vnc = _require("x11vnc")
+        websockify = _require("websockify")
+        _require("dbus-run-session")
+        sp.ensure_config(home)
+        _link_shared_vinegar(home)
+        xvfb_before = set(_xvfb_pids(display))
+        if not sp.ensure_display(display, screen):
+            raise SessionError(f"could not start Xvfb on {display}")
+
+        session_path = session_dir(name, base)
+        pass_file = _password_file(session_path)
+        log_file = session_path / "session.log"
+        pids: dict[str, dict] = {}
+        started: list[subprocess.Popen] = []
+
+        try:
+            with log_file.open("ab") as fh:
+                vnc = subprocess.Popen(
+                    [x11vnc, "-display", display, "-localhost",
+                     "-rfbport", str(session["vnc_port"]), "-rfbauth", str(pass_file),
+                     "-forever", "-shared", "-noxdamage"],
+                    stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
+            started.append(vnc)
+            pids["x11vnc"] = _pid_record(vnc.pid)
+
+            with log_file.open("ab") as fh:
+                web = subprocess.Popen(
+                    [websockify, "--web=/usr/share/novnc",
+                     f"127.0.0.1:{session['web_port']}",
+                     f"127.0.0.1:{session['vnc_port']}"],
+                    stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
+            started.append(web)
+            pids["websockify"] = _pid_record(web.pid)
+
+            studio = sp.launch(home=home, display=display,
+                               log_file=session_path / "studio.log",
+                               flatpak_home=sp.HOME,
+                               settings=session_settings(session))
+            started.append(studio)
+            pids["studio"] = _pid_record(studio.pid)
+        except Exception:
+            for proc in started:
+                _terminate(proc.pid)
+            for pid in set(_xvfb_pids(display)) - xvfb_before:
+                _terminate(pid)
+            raise
+        for pid in set(_xvfb_pids(display)) - xvfb_before:
+            pids["xvfb"] = _pid_record(pid)
+
+        pids_path(name, base).write_text(json.dumps(pids, indent=2))
+        session["state"] = "active"
+        save(sessions, path)
         return session
-    free_mb = sp.available_kb() // 1024
-    running = active_count(sessions, base)
-    if not can_fit_one(free_mb, running):
-        raise CapacityError(
-            f"available RAM {free_mb} MB cannot fit session {name} now")
-    display = session["display"]
-    for port in (session["vnc_port"], session["web_port"]):
-        if not port_free(port):
-            raise SessionError(f"port {port} is busy; stop the process using it")
-
-    home = Path(session["home"])
-    if not sp.vinegar_binary().exists():
-        raise SessionError("Vinegar missing; run 'install' before starting a session")
-    x11vnc = _require("x11vnc")
-    websockify = _require("websockify")
-    _require("dbus-run-session")
-    sp.ensure_config(home)
-    _link_shared_vinegar(home)
-    if not sp.ensure_display(display, screen):
-        raise SessionError(f"could not start Xvfb on {display}")
-
-    session_path = session_dir(name, base)
-    pass_file = _password_file(session_path)
-    log_file = session_path / "session.log"
-    pids: dict[str, int] = {}
-    started: list[subprocess.Popen] = []
-
-    try:
-        with log_file.open("ab") as fh:
-            vnc = subprocess.Popen(
-                [x11vnc, "-display", display, "-localhost",
-                 "-rfbport", str(session["vnc_port"]), "-rfbauth", str(pass_file),
-                 "-forever", "-shared", "-noxdamage"],
-                stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
-        started.append(vnc)
-        pids["x11vnc"] = vnc.pid
-
-        with log_file.open("ab") as fh:
-            web = subprocess.Popen(
-                [websockify, "--web=/usr/share/novnc",
-                 f"127.0.0.1:{session['web_port']}",
-                 f"127.0.0.1:{session['vnc_port']}"],
-                stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
-        started.append(web)
-        pids["websockify"] = web.pid
-
-        studio = sp.launch(home=home, display=display,
-                           log_file=session_path / "studio.log",
-                           flatpak_home=sp.HOME,
-                           settings=session_settings(session))
-        started.append(studio)
-        pids["studio"] = studio.pid
-    except Exception:
-        for proc in started:
-            _terminate(proc.pid)
-        raise
-    for pid in _xvfb_pids(display):
-        pids["xvfb"] = pid
-
-    pids_path(name, base).write_text(json.dumps(pids, indent=2))
-    session["state"] = "active"
-    save(sessions, path)
-    return session
 
 
-def stop(name: str, path: Path = STATE_FILE, base: Path = BASE) -> bool:
-    sessions = load(path)
-    if name not in sessions:
-        raise SessionError(f"unknown session: {name}")
-    pids = running_pids(name, base)
-    for pid in pids.values():
-        _terminate(int(pid))
-    display = sessions[name].get("display")
+def _stop_processes(session: dict, base: Path = BASE) -> None:
+    name = session["name"]
+    for entry in _read_pid_entries(name, base).values():
+        if not _entry_alive(entry):
+            continue
+        if isinstance(entry, int):
+            _terminate(entry)
+        else:
+            _terminate(int(entry["pid"]), entry.get("start"))
+    display = session.get("display")
     if display:
         for pid in _xvfb_pids(display):
             _terminate(pid)
     pids_path(name, base).unlink(missing_ok=True)
-    sessions[name]["state"] = "defined"
-    save(sessions, path)
+
+
+def stop(name: str, path: Path = STATE_FILE, base: Path = BASE) -> bool:
+    with state_lock(path):
+        sessions = load(path)
+        if name not in sessions:
+            raise SessionError(f"unknown session: {name}")
+        _stop_processes(sessions[name], base)
+        sessions[name]["state"] = "defined"
+        save(sessions, path)
     return True
 
 
 def remove(name: str, path: Path = STATE_FILE, base: Path = BASE,
            data: bool = False) -> bool:
-    sessions = load(path)
-    if name not in sessions:
-        return False
-    stop(name, path, base)
-    sessions = load(path)
-    sessions.pop(name, None)
-    save(sessions, path)
+    with state_lock(path):
+        sessions = load(path)
+        if name not in sessions:
+            return False
+        _stop_processes(sessions[name], base)
+        sessions.pop(name, None)
+        save(sessions, path)
     if data:
         shutil.rmtree(session_dir(name, base), ignore_errors=True)
     return True
+
 
 
 def capacity(available_mb: int | None = None,
@@ -408,10 +536,14 @@ def build_parser() -> argparse.ArgumentParser:
     create_p.add_argument("name")
     create_p.add_argument("--timezone", help="IANA timezone or 'system'")
     create_p.add_argument("--language", help="language code, e.g. en or pt-BR")
-    for name, help_text in (("start", "start Xvfb + x11vnc + noVNC + Studio"),
-                            ("stop", "stop the session processes")):
-        cmd = sub.add_parser(name, help=help_text)
-        cmd.add_argument("name")
+    create_p.add_argument("--queue", action="store_true",
+                          help="define even when RAM does not fit yet")
+    start_p = sub.add_parser("start", help="start Xvfb + x11vnc + noVNC + Studio")
+    start_p.add_argument("name")
+    start_p.add_argument("--wait-seconds", type=float, default=0,
+                         help="wait up to N seconds for RAM instead of failing")
+    stop_p = sub.add_parser("stop", help="stop the session processes")
+    stop_p.add_argument("name")
     remove_p = sub.add_parser("remove", help="remove the session")
     remove_p.add_argument("name")
     remove_p.add_argument("--data", action="store_true",
@@ -427,9 +559,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "create":
             _print(create(args.name, timezone=args.timezone,
-                          language=args.language))
+                          language=args.language, queue=args.queue))
         elif args.command == "start":
-            _print(start(args.name))
+            _print(start(args.name, wait_seconds=args.wait_seconds))
         elif args.command == "stop":
             stop(args.name)
             print(f"session {args.name} stopped")

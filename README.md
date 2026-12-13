@@ -116,9 +116,11 @@ environment; the entrypoint saves them into the volume before launching.
 | Browser screen | x11vnc + noVNC on localhost, HTTP 200 and password RFB handshake |
 | Project files | Local upload/download of `.rbxl`/`.rbxlx` on 127.0.0.1:6200 |
 | Hardware budget | `avant/stulua.hardware.json` validated and enforced by system limits |
-| Per-user sessions | Real session on `:100`/6000/6100, stop and restart |
-| Local Docker | 303 MB compressed / 1.23 GB uncompressed image, container with real Studio, noVNC 200 and healthy restart |
-| Update with rollback | Real `flatpak update`, Studio relaunched and verified |
+| Per-user sessions | Two real sessions at once: `:100`/6000/6100 and `:101`/6001/6101, screenshots, clean stop |
+| Session queue | `create --queue` + `start --wait-seconds`; no overcommit, states `queued`/`waiting` |
+| Local Docker | 303 MB compressed / 1.23 GB uncompressed image, real Studio, noVNC 200, healthy restart |
+| Docker compose on bridge | User-defined bridge network, healthy container, host `127.0.0.1:6080` HTTP 200 |
+| Update with rollback | Forced verification failure returned `2` and the previous commit was restored |
 | Personalization | Timezone/locale applied to the Studio environment; settings CLI tested |
 
 ## Missing 🟠
@@ -126,11 +128,8 @@ environment; the entrypoint saves them into the volume before launching.
 | Item | Status |
 |---|---|
 | Owner login and real editing | No password goes through the repo; login and a saved project still pending |
-| Two sessions with queue | One real session validated; two-session/queue test pending |
-| `docker compose` on bridge | Container validated with `--network=host`; bridge compose not exercised |
 | Audio | Decided out of MVP scope ([ADR 0001](docs/adr/0001-audio.md)) |
-| Real update rollback | Update confirmed; forcing a failing verification is pending |
-| AvanT binary on the VM | Install the release or build when RAM allows |
+| AvanT binary on the VM | The binary is not published here; the RAM/CPU guard remains the fallback |
 
 Resolution order and acceptance criteria are in
 [docs/whats-missing.md](docs/whats-missing.md).
@@ -147,18 +146,23 @@ Resolution order and acceptance criteria are in
 | `install.sh` | Dependencies, Vinegar and systemd units rendered for the real user |
 | `systemd/*.service` | Permanent services with memory, CPU and `Nice` caps |
 | `avant/stulua.hardware.json` | `avant.hardware/v1` contract: logical slices + simulated software GPU |
-| `tests/` | 81 tests: supervisor, settings, sessions, file server and repo sanity |
+| `tests/` | 89 tests: supervisor, settings, sessions, file server and repo sanity |
 
 ## Per-user sessions
 
 Each session gets its own display (`:100+`), VNC/web ports (`6000+`/`6100+`),
 HOME, Wine prefix and optional timezone/language. Creation is refused when
-real RAM cannot fit another session — no invented capacity.
+real RAM cannot fit another session — no invented capacity. Use `--queue` to
+define a session before RAM is available and `start --wait-seconds N` to wait
+in the queue instead of failing.
 
 ```bash
 python3 stulua_sessions.py capacity
 python3 stulua_sessions.py create ana --timezone America/Sao_Paulo --language pt-BR
 python3 stulua_sessions.py start ana      # http://127.0.0.1:6100/vnc.html
+python3 stulua_sessions.py create bia --queue
+python3 stulua_sessions.py start bia --wait-seconds 300
+python3 stulua_sessions.py status
 python3 stulua_sessions.py stop ana
 python3 stulua_sessions.py remove ana --data
 ```

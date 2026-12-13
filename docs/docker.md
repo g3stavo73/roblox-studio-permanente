@@ -46,13 +46,20 @@ docker compose exec stulua python3 /app/stulua.py status
 | noVNC | 127.0.0.1:6080 | Studio screen |
 | Files | not published | 127.0.0.1:6200 **inside** the container |
 
-The file server is reachable inside the container. To use it from the host,
-publish the port explicitly on `127.0.0.1` (never `0.0.0.0`):
+The file server is reachable inside the container. To use it from the host on a
+bridge network, publish the port on `127.0.0.1` (never `0.0.0.0`) and bind the
+server to the container interface:
 
 ```yaml
-ports:
-  - "127.0.0.1:6200:6200"
+services:
+  stulua:
+    environment:
+      STULUA_FILES_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:6200:6200"
 ```
+
+With `--network=host`, keep `STULUA_FILES_BIND` at `127.0.0.1`.
 
 ## Container health
 

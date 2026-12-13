@@ -5,6 +5,36 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 semantic versioning.
 
+## [2.1.0] — 2026-12-13
+
+### Added
+
+- Session queue: `create --queue` defines a session before RAM is available and
+  `start --wait-seconds N` waits in `queued`/`waiting` state without
+  overcommit.
+- `STULUA_WEB_BIND` and `STULUA_FILES_BIND` let noVNC and the file server bind
+  a container interface while the host still publishes only `127.0.0.1`.
+- `update --force-rollback` exercises the rollback path deliberately.
+- `screenshot --display` for per-session screenshots.
+- 8 new tests (89 total): queue, timeout, PID reuse, rollback verification and
+  forced rollback.
+
+### Changed
+
+- Session state uses an `fcntl` lock and crash-safe atomic writes.
+- `pids.json` records process start time; `stop` ignores reused PIDs.
+- Update verifies the commit after rollback and fails if Flatpak reports a
+  different one.
+- File server uses `O_NOFOLLOW`, `fsync`, `nosniff`, `no-store` and closes the
+  connection on errors with unread bodies.
+
+### Fixed
+
+- `docker compose` on a user-defined bridge network returned connection reset
+  because noVNC listened only on loopback inside the container.
+- Concurrent session commands could lose state or duplicate a display index.
+- A stale PID could signal an unrelated process after PID reuse.
+
 ## [2.0.0] — 2026-12-13
 
 ### Added

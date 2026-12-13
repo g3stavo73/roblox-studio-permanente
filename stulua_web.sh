@@ -13,6 +13,7 @@ chmod 700 "$STATE"
 DISPLAY_NUM="${STULUA_DISPLAY:-:99}"
 VNC_PORT="${STULUA_VNC_PORT:-5999}"
 WEB_PORT="${STULUA_WEB_PORT:-6080}"
+WEB_BIND="${STULUA_WEB_BIND:-127.0.0.1}"
 NOVNC_WEB="${NOVNC_WEB:-/usr/share/novnc}"
 
 command -v x11vnc >/dev/null || { echo "x11vnc missing" >&2; exit 1; }
@@ -49,7 +50,7 @@ x11vnc -display "$DISPLAY_NUM" -localhost -rfbport "$VNC_PORT" \
   -rfbauth "$PASS_FILE" -forever -shared -noxdamage \
   -o "$STATE/x11vnc.log" &
 VNC_PID=$!
-websockify --web="$NOVNC_WEB" "127.0.0.1:${WEB_PORT}" \
+websockify --web="$NOVNC_WEB" "${WEB_BIND}:${WEB_PORT}" \
   "127.0.0.1:${VNC_PORT}" &
 WEB_PID=$!
 

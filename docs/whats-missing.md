@@ -84,18 +84,32 @@ few integration paths still need proof**.
 - [x] Container fixes: private system D-Bus when `/run/dbus` is missing,
       `/tmp/.X11-unix` mode 1777, orphan Xvfb socket/lock removal and waiting for
       a live X server before x11vnc.
+- [x] `docker compose` on a user-defined bridge network: healthy container and
+      host `127.0.0.1:6080` returning HTTP 200. noVNC binds `0.0.0.0` only
+      inside the container (`STULUA_WEB_BIND`); the host still publishes
+      loopback only.
+- [x] On the same bridge test, `STULUA_FILES_BIND=0.0.0.0` plus a
+      `127.0.0.1:6200` publish: `/healthz`, `.rbxl` PUT/GET and DELETE worked.
 
 ### 3.6 Per-user sessions
 - [x] `stulua_sessions.py`: per-person definition with display, ports,
       HOME/Wine prefix, hardware slice and optional timezone/language.
-- [x] Real-RAM capacity queue; creation refused when it does not fit (no
-      overcommit).
+- [x] Real-RAM capacity guard; `create --queue` defines a session before RAM
+      is available and `start --wait-seconds` waits in `queued`/`waiting`
+      state without overcommit.
 - [x] `create`/`start`/`stop`/`remove` lifecycle with cleanup on failure.
-- [x] `ana` session validated live: display `:100`, VNC 6000, web 6100, real
-      Studio, stop and restart with screenshots.
+- [x] Two real sessions at once: `ana` on `:100`/6000/6100 and `bia` on
+      `:101`/6001/6101, both with real Studio windows and screenshots, clean
+      stop. One window showed the "Launch Failed / Login via Browser" fallback
+      while the other reached the sign-in QR screen; both Studio processes and
+      displays were live.
 - [x] `kombucha` and `versions` shared by symlink; `prefixes` and `appdata`
       isolated per session.
-- [x] Unit tests for state, indexes, ports and capacity.
+- [x] PID identity (`/proc/<pid>/stat` starttime) before signaling, so a
+      reused PID cannot kill an unrelated process.
+- [x] `fcntl` state lock around read-modify-write; concurrent `create`/`stop`
+      cannot overwrite each other or duplicate an index.
+- [x] Unit tests for state, indexes, ports, capacity, queue and PID reuse.
 
 ### 3.7 Personalization
 - [x] `stulua_settings.py` with validated timezone/language.
@@ -110,7 +124,7 @@ few integration paths still need proof**.
       locale mapping.
 
 ### 3.8 Quality and repository
-- [x] 81 tests (`pytest`) covering supervisor, settings, sessions, file server
+- [x] 89 tests (`pytest`) covering supervisor, settings, sessions, file server
       and repository sanity.
 - [x] `ruff check .` and `shellcheck` clean; `bash -n` on scripts.
 - [x] Python (3.11/3.13), shell and Docker CI.
@@ -132,29 +146,16 @@ few integration paths still need proof**.
 - Done when: a test project is edited/saved with a record of what worked and
   what failed. Depends on 4.1.
 
-### 4.3 Two sessions with queue
-- One real session validated; the second must wait if RAM does not fit, without
-  sharing `prefixes`/`appdata`.
-- Done when: integration test with two logins/screens and PIDs/ports recorded.
-
-### 4.4 `docker compose` on a bridge network
-- The container was validated with `--network=host`; the local daemon uses
-  `--bridge=none`.
-- Done when: `docker compose up -d --build` works on a daemon with bridge
-  networking, with noVNC reachable on 127.0.0.1:6080.
-
-### 4.5 Forced update rollback
-- A real update was confirmed; a failing verification/rollback still needs a
-  future update.
-- Done when: an update is rolled back with a log.
-
-### 4.6 AvanT binary on this VM
-- Install the release or build when RAM allows.
+### 4.3 AvanT binary on this VM
+- Attempted in this pass: `g3stavo73/AvanT` returns 404 and a GitHub repository
+  search found no matching AvanT release/source; there is no binary to install
+  from this workspace.
+- Install the release or build when a source becomes available.
 - Done when: the supervisor log shows the AvanT verdict.
 - The `avant plan --cpu-cores 2 --ram-gb 2` path is already wired and tested
   with real binaries (`/bin/true` and `/bin/false`).
 
-### 4.7 Audio
+### 4.4 Audio
 - [x] Decision recorded: out of MVP — [ADR 0001](adr/0001-audio.md).
 - Reason: RFB/noVNC do not transport audio; it would need a second stack
   (PulseAudio + WebRTC) without a GPU and without a blocking use case.
@@ -193,9 +194,8 @@ few integration paths still need proof**.
 
 1. Free RAM → Studio opens by itself.
 2. Login (4.1) → editing (4.2).
-3. Confirm CI and local use (4.4) in parallel.
-4. AvanT binary (4.6) when RAM allows.
-5. Two sessions (4.3), forced rollback (4.5).
+3. AvanT binary (4.3) when a release or source is available.
+4. Audio (4.4) only with a concrete need and a WebRTC/PulseAudio host.
 
 ## 8. Revision record (2026-12-13)
 
@@ -206,18 +206,18 @@ What changed in this pass:
 | Branding | Project renamed to **Stulua**; files, services, Docker, state dirs and docs renamed |
 | Personalization | Timezone/language settings, CLI, status output, per-session overrides and Docker env |
 | Supervisor | Clean shutdown, log rotation, explicit validation, `deps`, `status --json`, `update` with rollback, display parameterization |
-| Sessions | Full lifecycle, reusable indexes/ports, honest capacity, failure cleanup, shared Vinegar downloads |
+| Sessions | Full lifecycle, queue (`--queue`/`--wait-seconds`), state lock, PID identity, reusable indexes/ports, honest capacity, failure cleanup, shared Vinegar downloads |
+| Docker | Compose bridge validated; internal `STULUA_WEB_BIND` with loopback-only host publish; `procps`, healthcheck, labels, `init`, `no-new-privileges`, PID limit; private D-Bus and robust X11 |
 | Files | Size limit, atomic writes, GET/DELETE, optional token, symlink/path rejection |
 | systemd/install | `stulua`, `stulua-web`, `stulua-files` units with `@USER@`/`@HOME@`/`@PROJECT@`/`@PYTHON@` |
-| Docker | New modules, `procps`, healthcheck, labels, `init`, `no-new-privileges`, PID limit; private D-Bus and robust X11 |
-| Quality | 81 tests, `pyproject.toml`, `Makefile`, CI tests/lint |
+| Quality | 89 tests, `pyproject.toml`, `Makefile`, CI tests/lint |
 | Docs | English README (default) + Portuguese README, English docs, ADR, SECURITY, CONTRIBUTING, CHANGELOG, AGENTS |
 
 Proof of this revision (Linux x86_64, with Docker daemon, Flatpak/Vinegar and
 real Studio):
 
 ```
-python3 -m pytest          -> 81 passed
+python3 -m pytest          -> 89 passed
 ruff check .               -> All checks passed!
 shellcheck install.sh stulua_web.sh docker-entrypoint.sh -> no warnings
 bash -n install.sh stulua_web.sh docker-entrypoint.sh    -> ok
@@ -227,7 +227,9 @@ curl 127.0.0.1:6080        -> HTTP 200; RFB 003.008
 PUT/GET 127.0.0.1:6200     -> .rbxl upload/download ok
 docker restart             -> healthy container; Xvfb and Studio returned
 flatpak update + verify    -> Studio relaunched and verified
-session ana                -> :100 / 6000 / 6100; stop and restart ok
+session ana + bia          -> :100/6000/6100 and :101/6001/6101; two Studio windows
+compose bridge             -> user-defined network; 127.0.0.1:6080 HTTP 200
+update --force-rollback    -> exit 2; commit addf1c36 restored and verified
 config                     -> America/Sao_Paulo / pt-BR -> TZ and pt_BR.UTF-8 in env
 ```
 
@@ -235,10 +237,8 @@ The previous CI is recorded at `5a5b87c`: `CI` run `49124004256` and `Docker
 build` run `49124004268`. The commit from this revision still needs CI after the
 push.
 
-What was **not** executed here: real owner login, project edit/save, two
-simultaneous sessions with the queue, `docker compose` on a bridge network (the
-local daemon uses `--bridge=none`), a forced update rollback and the AvanT
-binary. None of that is claimed as proven.
+What was **not** executed here: real owner login, project edit/save and the
+AvanT binary. None of that is claimed as proven.
 
 ## 9. How to update
 

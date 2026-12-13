@@ -615,10 +615,12 @@ def verify_installation(home: Path = HOME, seconds: int = 0,
 
 
 def update(home: Path = HOME, verify_seconds: int = 0,
-           runner: Callable = _run, verifier: Callable | None = None) -> int:
+           runner: Callable = _run, verifier: Callable | None = None,
+           force_verification_failure: bool = False) -> int:
     """Update Vinegar and roll back if verification fails.
 
     Returns 0 (updated and verified), 2 (rolled back) or 1 (no recovery).
+    ``force_verification_failure`` exercises the rollback path deliberately.
     """
     if shutil.which("flatpak") is None:
         log("Update: flatpak not found.")
@@ -630,7 +632,15 @@ def update(home: Path = HOME, verify_seconds: int = 0,
     if result.returncode != 0:
         log("Update: 'flatpak update' failed; nothing was rolled back.")
         return 1
-    ok = (verifier or (lambda: verify_installation(home, verify_seconds)))()
+    if force_verification_failure:
+        log("Update: forcing verification failure to exercise rollback.")
+        ok = False
+    else:
+        try:
+            ok = (verifier or (lambda: verify_installation(home, verify_seconds)))()
+        except Exception as exc:
+            log(f"Update: verification raised {exc!r}; treating as failure.")
+            ok = False
     if ok:
         log("Update: completed and verified.")
         return 0
@@ -640,11 +650,19 @@ def update(home: Path = HOME, verify_seconds: int = 0,
     log(f"Update: verification failed; rolling back to {before}...")
     result = runner(["flatpak", "update", "--user", "-y",
                      f"--commit={before}", VINEGAR_APP_ID], env=env)
-    if result.returncode == 0:
-        log("Update: rolled back to the last good version.")
-        return 2
-    log("Update: rollback also failed; manual intervention required.")
-    return 1
+    if result.returncode != 0:
+        log("Update: rollback also failed; manual intervention required.")
+        return 1
+    after = flatpak_commit(home=home, runner=runner)
+    if after and after != before:
+        log(f"Update: rollback returned success but commit is {after}, "
+            f"expected {before}; manual intervention required.")
+        return 1
+    if after is None:
+        log("Update: rollback command succeeded but flatpak did not report "
+            "the resulting commit; verify manually.")
+    log("Update: rolled back to the last good version.")
+    return 2
 
 
 # --------------------------------------------------------------------------
@@ -690,18 +708,22 @@ def configure(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", action="version", version="stulua 2.0.0")
+    parser.add_argument("--version", action="version", version="stulua 2.1.0")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="supervise the Studio (systemd use)")
     status_p = sub.add_parser("status", help="show the current state")
     status_p.add_argument("--json", action="store_true", help="JSON output")
     shot = sub.add_parser("screenshot", help="save a PNG of the virtual screen")
     shot.add_argument("dest", nargs="?", default="stulua.png")
+    shot.add_argument("--display", default=DISPLAY,
+                      help="X display, e.g. :99 or a session display :100")
     sub.add_parser("install", help="install Vinegar + config (as the owner)")
     sub.add_parser("deps", help="install host dependencies (requires root)")
     upd = sub.add_parser("update", help="update Vinegar with rollback")
     upd.add_argument("--verify-seconds", type=int, default=0,
                      help="open the Studio for N seconds to validate")
+    upd.add_argument("--force-rollback", action="store_true",
+                     help="force verification failure to test rollback")
     cfg = sub.add_parser("config", help="show or change timezone and language")
     cfg.add_argument("--timezone", help="IANA timezone or 'system'")
     cfg.add_argument("--language", help="language code, e.g. en or pt-BR")
@@ -756,9 +778,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if command == "config":
         return configure(args)
     if command == "screenshot":
-        return screenshot(args.dest)
+        return screenshot(args.dest, display=args.display)
     if command == "update":
-        return update(verify_seconds=args.verify_seconds)
+        return update(verify_seconds=args.verify_seconds,
+                      force_verification_failure=args.force_rollback)
     return status(getattr(args, "json", False))
 
 

@@ -116,9 +116,11 @@ ambiente; o entrypoint salva os valores no volume antes de lançar.
 | Tela no navegador | x11vnc + noVNC em localhost, HTTP 200 e handshake RFB com senha |
 | Arquivos de projeto | Upload/download local de `.rbxl`/`.rbxlx` em 127.0.0.1:6200 |
 | Orçamento de hardware | `avant/stulua.hardware.json` validado e imposto por limites do sistema |
-| Sessões por pessoa | Sessão real em `:100`/6000/6100, com parada e reinício |
-| Docker local | Imagem de 303 MB comprimida / 1,23 GB descomprimida, container com Studio real, noVNC 200 e restart saudável |
-| Update com rollback | `flatpak update` real, Studio relançado e verificado |
+| Sessões por pessoa | Duas sessões reais ao mesmo tempo: `:100`/6000/6100 e `:101`/6001/6101, screenshots e parada limpa |
+| Fila de sessões | `create --queue` + `start --wait-seconds`; sem overcommit, estados `queued`/`waiting` |
+| Docker local | Imagem de 303 MB comprimida / 1,23 GB descomprimida, Studio real, noVNC 200 e restart saudável |
+| Docker compose em bridge | Rede bridge criada pelo usuário, container saudável, host `127.0.0.1:6080` HTTP 200 |
+| Update com rollback | Falha de verificação forçada retornou `2` e restaurou o commit anterior |
 | Personalização | Fuso/locale aplicados ao ambiente do Studio; CLI de settings testada |
 
 ## O que falta 🟠
@@ -126,11 +128,8 @@ ambiente; o entrypoint salva os valores no volume antes de lançar.
 | Item | Estado |
 |---|---|
 | Login do dono e edição real | Nenhuma senha passa pelo repositório; falta o login e um projeto salvo |
-| Duas sessões com fila | Uma sessão real validada; falta o teste de duas sessões/na fila |
-| `docker compose` em bridge | Container validado com `--network=host`; compose em bridge falta exercitar |
 | Áudio | Decisão registrada: fora do MVP ([ADR 0001](docs/adr/0001-audio.pt.md)) |
-| Rollback real de update | Update real confirmado; falta forçar uma verificação que falhe |
-| Binário do AvanT na VM | Instalar release ou compilar quando houver folga de RAM |
+| Binário do AvanT na VM | O binário não é publicado aqui; a guarda de RAM/CPU continua como fallback |
 
 A ordem de resolução e o critério de pronto de cada item estão em
 [docs/whats-missing.pt.md](docs/whats-missing.pt.md).
@@ -147,18 +146,22 @@ A ordem de resolução e o critério de pronto de cada item estão em
 | `install.sh` | Dependências, Vinegar e units systemd renderizadas para o usuário real |
 | `systemd/*.service` | Serviços permanentes com teto de memória, CPU e `Nice` |
 | `avant/stulua.hardware.json` | Contrato `avant.hardware/v1`: fatias lógicas + GPU de software simulada |
-| `tests/` | 81 testes: supervisor, settings, sessões, servidor de arquivos e sanidade do repo |
+| `tests/` | 89 testes: supervisor, settings, sessões, servidor de arquivos e sanidade do repo |
 
 ## Sessões por pessoa
 
 Cada sessão ganha display (`:100+`), portas VNC/web (`6000+`/`6100+`), HOME,
 prefixo Wine e fuso/idioma opcionais. A criação é recusada quando a RAM real
-não cabe outra sessão — nada de capacidade inventada.
+não cabe outra sessão — nada de capacidade inventada. Use `--queue` para
+definir antes de haver RAM e `start --wait-seconds N` para esperar na fila.
 
 ```bash
 python3 stulua_sessions.py capacity
 python3 stulua_sessions.py create ana --timezone America/Sao_Paulo --language pt-BR
 python3 stulua_sessions.py start ana      # http://127.0.0.1:6100/vnc.html
+python3 stulua_sessions.py create bia --queue
+python3 stulua_sessions.py start bia --wait-seconds 300
+python3 stulua_sessions.py status
 python3 stulua_sessions.py stop ana
 python3 stulua_sessions.py remove ana --data
 ```

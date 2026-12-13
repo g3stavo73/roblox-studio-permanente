@@ -4,7 +4,7 @@
 
 ## How it was verified
 
-<!-- Paste commands and results. Example: make check -> 81 passed, ruff/shellcheck clean. -->
+<!-- Paste commands and results. Example: make check -> 89 passed, ruff/shellcheck clean. -->
 
 ## Checklist
 

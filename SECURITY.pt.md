@@ -22,7 +22,9 @@ servidor de arquivos controla o Studio e os projetos da conta ativa.
 ## Propriedades garantidas
 
 - noVNC (6080), VNC (5999) e arquivos (6200) escutam **somente** em
-  `127.0.0.1`.
+  `127.0.0.1` no host. Dentro de um container bridge, `STULUA_WEB_BIND` /
+  `STULUA_FILES_BIND` podem ser `0.0.0.0`, mas a porta do host continua
+  publicada só em `127.0.0.1`.
 - O servidor de arquivos rejeita caminhos com barra, `..`, symlinks e
   extensões fora de `.rbxl/.rbxlx/.rbxm/.rbxmx`.
 - Uploads têm limite (`STULUA_FILES_MAX_BYTES`, padrão 256 MiB), são gravados

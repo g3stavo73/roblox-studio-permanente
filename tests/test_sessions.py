@@ -162,3 +162,48 @@ def test_session_inherits_global_settings_and_allows_overrides(tmp_path, monkeyp
     effective = ss.session_settings(overridden)
     assert effective.timezone == "America/Sao_Paulo"
     assert effective.language == "pt-BR"
+
+
+def test_create_queue_allows_definition_without_ram(env):
+    session = create("ana", env, available_mb=1000, queue=True)
+    assert session["state"] == "queued"
+
+
+def test_wait_for_capacity_times_out_without_overcommit():
+    now = [0.0]
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    assert not ss.wait_for_capacity(lambda: 1000, 1, timeout_s=12,
+                                    poll_s=5, sleep=sleep,
+                                    clock=lambda: now[0])
+    assert now[0] >= 12
+    assert sleeps
+
+
+def test_wait_for_capacity_returns_when_ram_frees():
+    readings = iter([1000, 1000, 2400])
+    assert ss.wait_for_capacity(lambda: next(readings), 1, timeout_s=10,
+                                poll_s=1, sleep=lambda _s: None,
+                                clock=lambda: 0)
+
+
+def test_running_pids_rejects_reused_pid(env):
+    create("ana", env)
+    pids = ss.pids_path("ana", env["base"])
+    pids.parent.mkdir(parents=True, exist_ok=True)
+    pids.write_text(json.dumps({"studio": {"pid": os.getpid(),
+                                           "start": "not-ours"}}))
+    assert ss.running_pids("ana", env["base"]) == {}
+
+
+def test_running_pids_accepts_matching_identity(env):
+    create("ana", env)
+    pids = ss.pids_path("ana", env["base"])
+    pids.parent.mkdir(parents=True, exist_ok=True)
+    pids.write_text(json.dumps({"studio": {"pid": os.getpid(),
+                                           "start": ss._proc_start(os.getpid())}}))
+    assert ss.running_pids("ana", env["base"]) == {"studio": os.getpid()}

@@ -179,3 +179,28 @@ def test_status_json(capsys, monkeypatch):
     assert data["studio_running"] is False
     assert data["available_mb"] == 2048
     assert data["min_available_mb"] == sp.MIN_AVAILABLE_KB // 1024
+
+
+def test_rollback_is_verified_against_requested_commit(monkeypatch):
+    monkeypatch.setattr(sp.shutil, "which", lambda _name: "/usr/bin/flatpak")
+    commits = iter(["abc123", "def456"])
+    calls = []
+
+    def runner(cmd, **_kwargs):
+        calls.append(list(cmd))
+        if "info" in cmd:
+            return SimpleNamespace(returncode=0, stdout=next(commits) + "\n",
+                                   stderr="")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    assert sp.update(runner=runner, verifier=lambda: False) == 1
+    assert any("--commit=abc123" in call for call in calls)
+
+
+def test_forced_verification_failure_rolls_back(monkeypatch):
+    monkeypatch.setattr(sp.shutil, "which", lambda _name: "/usr/bin/flatpak")
+    calls = []
+    assert sp.update(runner=_fake_runner(calls), verifier=lambda: True,
+                     force_verification_failure=True) == 2
+    assert ["flatpak", "update", "--user", "-y",
+            "--commit=abc123", sp.VINEGAR_APP_ID] in calls
