@@ -34,17 +34,18 @@ já está pronto e do que ainda falta, para ninguém precisar adivinhar.
 - [ ] **Testar edição de verdade** — até aqui só a tela de login foi
       provada estável. Abrir um projeto, editar script/cena e salvar
       ainda não foi testado nesta VM (renderização por software).
-- [ ] **Build real da imagem Docker** — o Dockerfile foi escrito e os
-      scripts validados, mas a imagem nunca foi buildada (a VM de
-      desenvolvimento não tem Docker). Primeiro build é o teste.
+- [x] **Build real da imagem Docker** — workflow de CI
+      (`.github/workflows/docker.yml`) builda a imagem e roda smoke
+      test a cada push. Build local segue como teste na maquina do usuario.
 - [ ] **Binário do AvanT instalado nesta VM** — sem ele, quem decide
       o lançamento é só a guarda de RAM local.
-- [ ] **Sessões por usuário** — hoje é 1 instância, 1 tela, 1 conta.
-      Para várias pessoas: instância, tela, prefixo Wine e fatia de
-      hardware artificial próprios por pessoa, com fila de capacidade.
-      Ver [acesso-navegador.md](acesso-navegador.md).
-- [ ] **Confortos do navegador** — área de transferência, upload/
-      download de `.rbxl`, tela redimensionável, áudio.
+- [x] **Sessões por usuário (base)** — `studio_sessoes.py` cria sessao
+      isolada por pessoa (tela, portas e hardware artificial proprios)
+      com fila por capacidade real de RAM. Ligar cada sessao a uma
+      instancia completa do Studio e o proximo passo.
+- [x] **Confortos do navegador** — clipboard e resize no x11vnc;
+      upload/download local de `.rbxl` via `studio_arquivos.py`
+      (127.0.0.1:6200). Audio segue fora (VM sem saida de audio).
 
 ## Não será feito aqui 🚫
 

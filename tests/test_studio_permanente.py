@@ -36,3 +36,9 @@ def test_hardware_artificial_declarado():
     assert hw["cpu_units"] == 2
     assert hw["ram_gb"] == 2
     assert "gpu-studio-software" in hw["pools"]
+
+
+def test_sessoes_fila_respeita_ram():
+    import studio_sessoes as ss
+    assert ss.cabe_mais_uma(2400, 1)
+    assert not ss.cabe_mais_uma(1000, 1)

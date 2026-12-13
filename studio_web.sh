@@ -16,5 +16,5 @@ fi
 # Espera a tela virtual do supervisor existir.
 for i in $(seq 1 60); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 2; done
 x11vnc -display :99 -localhost -rfbport 5999 -rfbauth "$PASS_FILE" \
-  -forever -shared -noxdamage -bg -o "$STATE/x11vnc.log"
+  -forever -shared -noxdamage -clipboard -resize -bg -o "$STATE/x11vnc.log"
 exec websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5999
