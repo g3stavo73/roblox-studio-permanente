@@ -75,9 +75,9 @@ reescrito), com bloqueio imediato de RAM.
 - [x] CI Docker verde na `main` antes desta revisão: run
       `49119635884` (2026-12-13T14:09Z, `success`).
 - [x] Dockerfile reescrito nesta revisão: módulos novos, `procps`,
-      healthcheck e labels OCI. **Ainda não buildado localmente**
-      (sem daemon Docker neste ambiente); a próxima execução da CI
-      confirma.
+      healthcheck e labels OCI. A CI buildou a imagem com sucesso no
+      run `49124004268` (2026-12-13T14:53Z). Build local continua não
+      executado (sem daemon Docker neste ambiente).
 
 ### 3.6 Sessões por usuário
 - [x] `studio_sessoes.py`: definição por pessoa com display, portas,
@@ -126,8 +126,9 @@ reescrito), com bloqueio imediato de RAM.
 ### 5.3 CI verde depois desta revisão
 - [x] Workflow Docker existia e estava verde na `main`
       (run `49119635884`).
-- [ ] Primeira execução da CI nova (testes + lint + Dockerfile
-      reescrito) precisa ser confirmada após o push.
+- [x] CI nova verde no commit `5a5b87c`: run `49124004256` (python
+      3.11, python 3.13, shell e systemd) e Docker run `49124004268`,
+      ambos `success` em 2026-12-13.
 - Pronto quando: `CI` e `Docker build` verdes no commit desta revisão.
 
 ### 5.4 Uso local na máquina do Gustavo
@@ -228,9 +229,13 @@ shellcheck install.sh studio_web.sh docker-entrypoint.sh -> sem avisos
 bash -n install.sh studio_web.sh docker-entrypoint.sh    -> ok
 ```
 
-O que **não** foi executado aqui: build da imagem Docker (sem daemon),
-abertura do Studio, login, edição, sessões com Studio real e update
-contra flatpak real. Nada disso é declarado como provado.
+Depois do push, a CI confirmou: `CI` run `49124004256` (4 jobs) e
+`Docker build` run `49124004268`, ambos verdes em `5a5b87c`.
+
+O que **não** foi executado aqui: build local da imagem Docker (sem
+daemon; a CI buildou), abertura do Studio, login, edição, sessões com
+Studio real e update contra flatpak real. Nada disso é declarado como
+provado.
 
 ## 11. Como atualizar
 
