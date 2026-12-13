@@ -59,6 +59,14 @@ docker compose exec stulua cat /home/stulua/.local/share/stulua/web-password.txt
 A porta é publicada **somente em 127.0.0.1**. Detalhes em
 [docs/docker.pt.md](docs/docker.pt.md).
 
+### GitHub Codespaces
+
+Quando a VM local não tem RAM sobrando, abra o repositório num codespace:
+**Code → Codespaces → Create codespace on main**. O devcontainer constrói a
+mesma imagem e encaminha a porta 6080 em modo privado. Veja
+[docs/codespaces.pt.md](docs/codespaces.pt.md) para o caminho da senha e os
+limites.
+
 ### systemd (VM dedicada)
 
 ```bash
@@ -238,6 +246,7 @@ make docker         # build da imagem
 - [Atualizações](docs/updates.pt.md) — update e rollback
 - [Acesso pelo navegador](docs/browser-access.pt.md) — túnel e autenticação
 - [Docker](docs/docker.pt.md) — uso e segurança
+- [Codespaces](docs/codespaces.pt.md) — fallback grátis de 8 GB, porta 6080 privada
 - [Solução de problemas](docs/troubleshooting.pt.md) — falhas conhecidas
 - [Segurança](SECURITY.pt.md) — modelo de ameaça
 - [Contribuição](CONTRIBUTING.pt.md) — estilo e verificação
