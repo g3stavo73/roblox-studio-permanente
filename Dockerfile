@@ -1,7 +1,7 @@
 # Studio Permanente local: tudo num container, acesso so pela maquina local.
 # Build:  docker build -t studio-permanente .
 # Run:    docker compose up -d   (porta publicada SOMENTE em 127.0.0.1)
-FROM ubuntu:24.04
+FROM ubuntu:24.10
 
 LABEL org.opencontainers.image.title="studio-permanente" \
       org.opencontainers.image.description="Roblox Studio permanente via Vinegar/Wine, Vulkan por software, noVNC local" \
