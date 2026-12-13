@@ -5,11 +5,16 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-Environment=HOME=/home/hatch
-ExecStart=/usr/bin/python3 /home/hatch/workspace/roblox-studio-permanente/studio_permanente.py run
+User=@USER@
+Environment=HOME=@HOME@
+WorkingDirectory=@PROJECT@
+# Dependencias do host como root (apt); o "-" evita derrubar o servico
+# quando o apt esta ocupado — o supervisor tambem confere antes de lancar.
+ExecStartPre=-+/usr/bin/env STUDIO_LOG_STDERR=1 @PYTHON@ @PROJECT@/studio_permanente.py deps
+ExecStart=@PYTHON@ @PROJECT@/studio_permanente.py run
 Restart=always
 RestartSec=15
-# O Studio parado usa ~1,6 GB; teto para não derrubar o resto da VM.
+# O Studio parado usa ~1,6 GB; teto para nao derrubar o resto da VM.
 MemoryMax=3G
 MemoryHigh=2G
 CPUQuota=200%

@@ -4,13 +4,20 @@ services:
     image: studio-permanente
     container_name: studio-permanente
     restart: unless-stopped
+    init: true
     # Orcamento do hardware artificial AvanT (avant/studio.hardware.json)
     mem_limit: 3g
+    memswap_limit: 3g
     cpus: 2.0
+    pids_limit: 512
+    shm_size: 512m
+    security_opt:
+      - no-new-privileges:true
     ports:
       # SOMENTE localhost: nao exponha esta porta para a rede/internet.
       - "127.0.0.1:6080:6080"
     volumes:
       - studio-home:/home/studio
+    stop_grace_period: 20s
 volumes:
   studio-home:

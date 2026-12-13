@@ -1,64 +1,64 @@
-# Plano: Roblox Studio acessível pelo navegador
+# Roblox Studio acessível pelo navegador
 
-Estado atual: MVP aplicado — `studio_web.sh` + `studio-web.service`
-(x11vnc em localhost:5999, noVNC em localhost:6080, senha VNC gerada
-fora do repo). Ainda NÃO exposto: falta o túnel HTTPS com
-autenticação na frente para alguém de fora acessar.
-Este documento descreve o que falta para uma pessoa abrir uma página
-no navegador, ver o Studio e usar mouse/teclado de verdade.
+Estado: **MVP local aplicado**. `studio_web.sh` sobe x11vnc em
+`127.0.0.1:5999` e noVNC/websockify em `127.0.0.1:6080`, com senha VNC gerada
+fora do repositório. Sessões por pessoa e arquivos de projeto também estão
+implementados. Ainda **não** existe exposição externa: falta o túnel HTTPS com
+autenticação na frente.
 
-## Arquitetura alvo
+## Arquitetura
 
-```
-Navegador da pessoa
-  -> HTTPS (túnel, ex.: Cloudflare Tunnel) + autenticação
-  -> noVNC / websockify (VNC -> WebSocket)
-  -> x11vnc grudado na tela virtual Xvfb :99
-  -> Roblox Studio (Vinegar/Wine, Vulkan por software)
-  -> orçamento de hardware artificial AvanT (avant/studio.hardware.json)
+```mermaid
+flowchart LR
+  B[Navegador da pessoa] -->|HTTPS + autenticação| T[Túnel]
+  T -->|HTTP local| N[noVNC / websockify]
+  N -->|RFB + senha| V[x11vnc]
+  V --> X[Xvfb :99]
+  X --> S[Roblox Studio]
+  S --> W[Vinegar/Wine]
+  W --> L[Vulkan / Lavapipe]
+  P[Supervisor] --> X
+  P --> S
 ```
 
 ## O que falta, em ordem
 
-### 1. Transmitir a tela (MVP)
-- Instalar `x11vnc`, `websockify` e `novnc` (apt; lembrar que pacotes
-  apt somem quando a VM é substituída — o supervisor deve reinstalar).
-- Serviço systemd próprio (`studio-web.service`) subindo o x11vnc em
-  `localhost` apenas, e o websockify servindo o noVNC.
-- Evolução futura: WebRTC para menor latência; noVNC é o MVP.
+### 1. Endereço acessível
 
-### 2. Endereço acessível
-- A VM não tem porta pública: usar túnel HTTPS (ex.: Cloudflare
-  Tunnel) com domínio próprio. Nunca expor VNC/websockify direto.
+A VM não tem porta pública. Use um túnel HTTPS (por exemplo, Cloudflare Tunnel)
+com domínio próprio. Nunca exponha VNC ou websockify direto.
 
-### 3. Autenticação (obrigatório antes de expor)
-- Quem abre a página controla o Studio logado na conta Roblox ativa.
-- Mínimo: senha forte na frente (noVNC + proxy) ou Cloudflare Access.
-- Sem autenticação, o link é equivalente a entregar o mouse da conta.
+### 2. Autenticação (obrigatório antes de expor)
 
-### 4. Sessões por usuário (para "o pessoal" usar)
-- Hoje: 1 instância, 1 tela, 1 conta Roblox, 1 mouse.
-- Para várias pessoas: uma instância por pessoa (Xvfb, prefixo Wine
-  e fatia de hardware artificial AvanT próprios), fila de espera
-  quando a capacidade real não couber, e login Roblox individual
-  pelo botão "Login via Browser".
-- Capacidade honesta nesta VM: 1 usuário por vez (Studio parado usa
-  ~1,6 GB; renderização é por software, sem GPU).
+Quem abre a página controla o Studio logado na conta Roblox ativa. Mínimo:
+senha forte na frente (noVNC + proxy) ou Cloudflare Access. Sem autenticação, o
+link equivale a entregar o mouse da conta.
 
-### 5. Confortos
-- Área de transferência (colar código no editor).
-- Upload/download de arquivos de projeto (`.rbxl`/`.rbxlx`).
-- Redimensionar a tela virtual para o tamanho do navegador.
-- Áudio (opcional; hoje a VM não tem saída de áudio).
+### 3. Sessões por usuário
+
+Hoje o código cria uma sessão isolada por pessoa (display, portas, HOME/prefixo
+Wine e fatia de hardware), com fila por RAM real. Falta o teste de integração
+com dois Studios reais na VM. Ver [sessoes.md](sessoes.md).
+
+### 4. Confortos
+
+| Item | Estado |
+|---|---|
+| Copiar/colar (clipboard) | Feito (`-clipboard` no x11vnc) |
+| Redimensionar a tela | Feito (`-resize` no x11vnc) |
+| Upload/download de `.rbxl` | Feito (`studio_arquivos.py`, 127.0.0.1:6200) |
+| Áudio | Fora do MVP — [ADR 0001](adr/0001-audio.md) |
+
+## Critério de pronto do MVP externo
+
+Uma pessoa autorizada abre o endereço HTTPS, autentica, vê a tela do Studio,
+clica em "Login via Browser", entra na própria conta e edita um projeto — sem
+que ninguém sem autenticação consiga ver a tela.
 
 ## Limites honestos
-- Latência e fluidez de VNC sobre renderização por software: serve
-  para editar scripts e montar cenas leves, não para edição 3D pesada.
-- Vinegar é projeto da comunidade, não oficial da Roblox.
-- Compartilhar uma conta Roblox entre pessoas viola as regras da
-  plataforma; cada pessoa deve usar a própria conta e sessão.
 
-## Critério de pronto do MVP
-Uma pessoa autorizada abre o endereço HTTPS, autentica, vê a tela do
-Studio, clica em "Login via Browser", entra na própria conta e edita
-um projeto — sem que ninguém sem autenticação consiga ver a tela.
+- VNC sobre renderização por software serve para scripts e cenas leves, não
+  para edição 3D pesada.
+- Vinegar é projeto da comunidade, não oficial da Roblox.
+- Compartilhar uma conta Roblox entre pessoas viola as regras da plataforma;
+  cada pessoa deve usar a própria conta e sessão.

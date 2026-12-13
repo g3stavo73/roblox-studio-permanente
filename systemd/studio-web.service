@@ -5,8 +5,10 @@ Wants=roblox-studio.service
 
 [Service]
 Type=simple
-Environment=HOME=/home/hatch
-ExecStart=/bin/bash /home/hatch/workspace/roblox-studio-permanente/studio_web.sh
+User=@USER@
+Environment=HOME=@HOME@
+WorkingDirectory=@PROJECT@
+ExecStart=/bin/bash @PROJECT@/studio_web.sh
 Restart=always
 RestartSec=10
 MemoryMax=512M

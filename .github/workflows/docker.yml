@@ -1,11 +1,37 @@
 name: Docker build
-on: [push, pull_request]
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - name: Build da imagem (teste real do Dockerfile)
-        run: docker build -t studio-permanente .
-      - name: Smoke test dos scripts dentro da imagem
-        run: docker run --rm --entrypoint python3 studio-permanente -m py_compile /app/studio_permanente.py
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: studio-permanente:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Compilar modulos dentro da imagem
+        run: >-
+          docker run --rm --entrypoint python3 studio-permanente:ci
+          -m py_compile /app/studio_permanente.py /app/studio_sessoes.py
+          /app/studio_arquivos.py
+      - name: Smoke test do CLI
+        run: >-
+          docker run --rm --entrypoint python3 studio-permanente:ci
+          /app/studio_permanente.py --version
+      - name: Smoke test do shell
+        run: >-
+          docker run --rm --entrypoint bash studio-permanente:ci
+          -n /app/studio_web.sh /app/docker-entrypoint.sh
