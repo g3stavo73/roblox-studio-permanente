@@ -86,3 +86,5 @@ Plano de acesso pelo navegador: [docs/acesso-navegador.md](docs/acesso-navegador
 ## Docker local
 
 Tudo num container, acesso só pela própria máquina: [docs/docker-local.md](docs/docker-local.md).
+
+O que já está pronto e o que falta: [docs/o-que-falta.md](docs/o-que-falta.md).
