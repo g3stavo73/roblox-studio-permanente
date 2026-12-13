@@ -1,7 +1,9 @@
 # Plano: Roblox Studio acessível pelo navegador
 
-Estado atual: o Studio roda numa tela virtual invisível (Xvfb `:99`),
-controlada só pelo supervisor. Ninguém consegue clicar nela ainda.
+Estado atual: MVP aplicado — `studio_web.sh` + `studio-web.service`
+(x11vnc em localhost:5999, noVNC em localhost:6080, senha VNC gerada
+fora do repo). Ainda NÃO exposto: falta o túnel HTTPS com
+autenticação na frente para alguém de fora acessar.
 Este documento descreve o que falta para uma pessoa abrir uma página
 no navegador, ver o Studio e usar mouse/teclado de verdade.
 

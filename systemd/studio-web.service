@@ -1,0 +1,17 @@
+[Unit]
+Description=Roblox Studio no navegador (noVNC, somente localhost)
+After=roblox-studio.service
+Wants=roblox-studio.service
+
+[Service]
+Type=simple
+Environment=HOME=/home/hatch
+ExecStart=/bin/bash /home/hatch/workspace/roblox-studio-permanente/studio_web.sh
+Restart=always
+RestartSec=10
+MemoryMax=512M
+CPUQuota=100%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

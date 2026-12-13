@@ -60,7 +60,8 @@ discord_rpc = false
 gamemode = false
 """
 
-HOST_PACKAGES = ["mesa-vulkan-drivers", "libegl1", "flatpak", "xvfb", "ffmpeg"]
+HOST_PACKAGES = ["mesa-vulkan-drivers", "libegl1", "flatpak", "xvfb",
+                 "ffmpeg", "x11vnc", "websockify", "novnc"]
 HOST_MARKERS = [Path("/usr/share/vulkan/icd.d/lvp_icd.json"),
                 Path("/usr/lib/x86_64-linux-gnu/libEGL.so.1")]
 
