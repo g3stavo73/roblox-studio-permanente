@@ -80,3 +80,5 @@ O supervisor carrega essa definição, deriva dela o plano pedido ao
 AvanT e impõe o orçamento com guarda de RAM e limites do systemd.
 Hardware artificial aqui é contrato e orçamento sobre capacidade real,
 nunca capacidade inventada.
+
+Plano de acesso pelo navegador: [docs/acesso-navegador.md](docs/acesso-navegador.md).
