@@ -88,3 +88,12 @@ Plano de acesso pelo navegador: [docs/acesso-navegador.md](docs/acesso-navegador
 Tudo num container, acesso só pela própria máquina: [docs/docker-local.md](docs/docker-local.md).
 
 O que já está pronto e o que falta: [docs/o-que-falta.md](docs/o-que-falta.md).
+
+### Perfil leve
+
+O AvanT nao substitui RAM real — memoria artificial e orcamento e
+contabilidade sobre a RAM do host, nunca capacidade inventada. O que
+da para fazer e **gastar menos da fatia**: tela virtual 1280x720,
+Lavapipe limitado a 2 threads, log do Wine desligado, malloc enxuto
+e `MemoryHigh=2G` no systemd pressionando o processo a devolver
+memoria antes de chegar no teto.

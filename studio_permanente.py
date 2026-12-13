@@ -46,7 +46,7 @@ HOME = Path.home()
 STATE_DIR = HOME / ".local" / "share" / "studio-permanente"
 LOG_FILE = STATE_DIR / "studio.log"
 DISPLAY = ":99"
-SCREEN = "1600x900x24"
+SCREEN = os.environ.get("STUDIO_SCREEN", "1280x720x24")  # leve: menos framebuffer
 
 # Memória disponível mínima para lançar o Studio (ele usa ~1,6 GB parado).
 MIN_AVAILABLE_KB = int(os.environ.get("STUDIO_MIN_AVAILABLE_MB", "1200")) * 1024
@@ -170,6 +170,12 @@ def vinegar_env() -> dict[str, str]:
         # Mesa do host: o Lavapipe do runtime Flatpak exige glibc mais nova.
         "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
         "GTK_A11Y": "none",
+        # Perfil leve: o AvanT orca a fatia; aqui a gente gasta menos dela.
+        "LP_NUM_THREADS": "2",          # Lavapipe limitado as 2 threads do orcamento
+        "MESA_SHADER_CACHE_DISABLE": "0",
+        "WINEDEBUG": "-all",            # sem log do Wine comendo CPU/RAM
+        "MALLOC_TRIM_THRESHOLD_": "65536",
+        "MALLOC_ARENA_MAX": "2",
         "NO_AT_BRIDGE": "1",
         "_STUDIO_APP": str(app), "_STUDIO_RT": str(rt), "_STUDIO_GL": str(gl),
     })
@@ -286,7 +292,7 @@ def status() -> int:
 def screenshot(dest: str) -> int:
     ensure_display()
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab",
-                    "-video_size", "1600x900", "-i", DISPLAY,
+                    "-video_size", SCREEN.split("x")[0] + "x" + SCREEN.split("x")[1], "-i", DISPLAY,
                     "-frames:v", "1", dest], check=True)
     print(dest)
     return 0
