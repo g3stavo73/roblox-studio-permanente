@@ -1,0 +1,16 @@
+[Unit]
+Description=Roblox Studio permanente (Vinegar/Wine, Vulkan por software)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=HOME=/home/hatch
+ExecStart=/usr/bin/python3 /home/hatch/workspace/roblox-studio-permanente/studio_permanente.py run
+Restart=always
+RestartSec=15
+# O Studio parado usa ~1,6 GB; teto para não derrubar o resto da VM.
+MemoryMax=3G
+
+[Install]
+WantedBy=multi-user.target
